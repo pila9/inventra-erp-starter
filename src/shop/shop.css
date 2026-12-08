@@ -62,6 +62,11 @@ small {
   font-weight: 400;
 }
 
+/* Without this, iPhones draw button text in system blue. */
+button {
+  color: inherit;
+}
+
 :focus-visible {
   outline: 3px solid #e29ab5;
   outline-offset: 2px;
