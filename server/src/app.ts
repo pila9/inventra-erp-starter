@@ -9,7 +9,10 @@ import { ordersRouter } from "./modules/orders/orders.routes.js";
 import { productionRouter } from "./modules/production/production.routes.js";
 import { productsRouter } from "./modules/products/products.routes.js";
 import { reportsRouter } from "./modules/reports/reports.routes.js";
+import { khqrRouter } from "./modules/settings/khqr.routes.js";
 import { settingsRouter } from "./modules/settings/settings.routes.js";
+import { shopRouter } from "./modules/shop/shop.routes.js";
+import { slidesRouter } from "./modules/slides/slides.routes.js";
 import { supportRouter } from "./modules/support/support.routes.js";
 import { usersRouter } from "./modules/users/users.routes.js";
 
@@ -19,6 +22,8 @@ export const app = express();
 if (config.isServerless) app.set("trust proxy", 1);
 
 app.use(cors());
+// Photos and payment codes need a larger body than anything else. This must come before the general parser.
+app.use(["/api/products", "/api/settings/khqr"], express.json({ limit: "400kb" }));
 app.use(express.json({ limit: config.jsonBodyLimit }));
 
 // Public routes.
@@ -26,12 +31,15 @@ app.get("/api/health", (_request, response) => {
   response.json({ status: "ok" });
 });
 app.use("/api/auth", authRouter);
+app.use("/api/shop", shopRouter);
 
 // Everything below needs a session and the module permission (see middleware/auth.ts).
 app.use("/api", requireAuthentication, requireModulePermission);
+app.use("/api/settings/khqr", khqrRouter);
 app.use("/api/settings", settingsRouter);
 app.use("/api/users", usersRouter);
 app.use("/api/support", supportRouter);
+app.use("/api/products/slides", slidesRouter);
 app.use("/api/products", productsRouter);
 app.use("/api/orders/customers", customersRouter);
 app.use("/api/orders", ordersRouter);

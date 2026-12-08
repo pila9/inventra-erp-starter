@@ -104,6 +104,14 @@ Prisma uses a local SQLite database at `prisma/dev.db` by default. Set a SQLite 
 
 The local SQLite file is intended for development and is not suitable for serverless or multi-instance deployments. Production uses the PostgreSQL schema in `prisma/schema.postgresql.prisma`; keep it in sync with `prisma/schema.prisma` when changing data models.
 
+## Customer website
+
+`/shop` is a public store for women's and girls' dresses, clothing, shoes and skincare. Anyone can browse; adding to the bag and ordering need a customer account, which is separate from staff logins. Customers order with delivery details (they pay later) and follow it under **My orders**. Products with the same name and section show as one item; give each a **Color** and **Size**, and one photo per color, and customers can switch between them. In Inventory, **Add color** copies a product's shared details. Staff add promotion pictures for the home page slider under **Inventory → Shop slides** (a slide announces an offer; it does not change prices). Upload your KHQR code under **Settings → KHQR payment** to let customers pay by scanning; payments are not confirmed automatically, so check your bank app, then click **Mark as paid** on the order. The code is not offered on a deployed site while demo logins are on. There is no password reset yet. Orders appear under **Orders** and messages under **Support**.
+
+To list a product, edit it under **Inventory**: keep the category "Finished Good", choose a **Shop section**, and add a size, description and photo. Give each size its own product with the same name and its own SKU; the shop shows them as one item.
+
+The shop code is in `src/shop/`. Its API (`server/src/modules/shop/`) needs no sign-in, so it must only return what any visitor may see.
+
 ## Deploy to Vercel
 
 This project is configured to deploy its React frontend and Express REST API together as a Vercel Function, using Neon PostgreSQL for persistent data.

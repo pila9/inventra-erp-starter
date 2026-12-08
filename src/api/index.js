@@ -21,6 +21,20 @@ export const productsApi = {
   receive: (id, quantity) => post(`/products/${id}/receipts`, { quantity }),
   recordSale: (id, quantity) => post(`/products/${id}/sales`, { quantity }),
   remove: (id) => remove(`/products/${id}`),
+  setImage: (id, data) => api(`/products/${id}/image`, { method: "PUT", body: { data } }),
+};
+
+export const slidesApi = {
+  list: () => api("/products/slides"),
+  create: (input) => post("/products/slides", input),
+  update: (id, input) => patch(`/products/slides/${id}`, input),
+  remove: (id) => remove(`/products/slides/${id}`),
+};
+
+export const khqrApi = {
+  get: () => api("/settings/khqr"),
+  save: (input) => api("/settings/khqr", { method: "PUT", body: input }),
+  remove: () => remove("/settings/khqr"),
 };
 
 export const productionApi = {
@@ -36,6 +50,8 @@ export const ordersApi = {
   process: (id) => post(`/orders/${id}/process`),
   fulfill: (id) => post(`/orders/${id}/fulfill`),
   cancel: (id) => post(`/orders/${id}/cancel`),
+  pay: (id) => post(`/orders/${id}/pay`),
+  unpay: (id) => post(`/orders/${id}/unpay`),
 };
 
 export const customersApi = {

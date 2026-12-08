@@ -3,6 +3,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api" },
+    { "source": "/shop", "destination": "/shop.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "functions": {

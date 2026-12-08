@@ -5,6 +5,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   return {
     plugins: [react()],
+    // Two websites: the admin app (index.html) and the customer shop (shop.html).
+    build: { rollupOptions: { input: { admin: "index.html", shop: "shop.html" } } },
     server: {
       port: Number(env.VITE_PORT || 5173),
       strictPort: true,

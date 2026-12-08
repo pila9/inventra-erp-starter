@@ -102,6 +102,7 @@ export function OrdersPage({ products, salesOrders, business }) {
             onFulfill={salesOrders.fulfill}
             onCancel={salesOrders.cancel}
             onInvoice={setInvoiceOrder}
+            onSetPaid={salesOrders.setPaid}
           />
         </DataState>
       </div>

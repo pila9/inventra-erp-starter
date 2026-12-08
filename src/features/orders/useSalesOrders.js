@@ -58,5 +58,10 @@ export function useSalesOrders({ notify, confirm, onStockChanged, onFulfillFaile
     }
   }
 
-  return { ...orders, create, process, fulfill, cancel };
+  const setPaid = (order) =>
+    order.paidAt
+      ? changeStatus(ordersApi.unpay, order.id, "marked as not paid", "Could not change payment")
+      : changeStatus(ordersApi.pay, order.id, "marked as paid", "Could not change payment");
+
+  return { ...orders, create, process, fulfill, cancel, setPaid };
 }

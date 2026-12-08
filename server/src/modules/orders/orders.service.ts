@@ -15,7 +15,7 @@ export function listOrders() {
 export async function createOrder(input: SalesOrderInput) {
   const products = await prisma.product.findMany({
     where: { id: { in: input.items.map((item) => item.productId) } },
-    select: { id: true, name: true, sku: true, category: true, stock: true, unitPrice: true },
+    select: { id: true, name: true, color: true, size: true, sku: true, category: true, stock: true, unitPrice: true },
   });
   if (products.length !== input.items.length) {
     throw new HttpError(404, "One or more order products were not found.");
@@ -24,7 +24,7 @@ export async function createOrder(input: SalesOrderInput) {
   if (notSellable) throw new HttpError(400, `${notSellable.name} is not a finished good available for sale.`);
 
   const productById = new Map(products.map((product) => [product.id, product]));
-  // Name, SKU and price are copied onto the line so later product edits do not rewrite history.
+  // Name (with color and size), SKU and price are copied onto the line so later product edits do not rewrite history.
   const orderItems = input.items.map((item) => {
     const product = productById.get(item.productId)!;
     if (item.quantity > product.stock) {
@@ -33,15 +33,18 @@ export async function createOrder(input: SalesOrderInput) {
         `Insufficient ${product.name}: ${item.quantity} requested, ${product.stock} currently available.`,
       );
     }
-    return { ...item, productName: product.name, sku: product.sku, unitPrice: product.unitPrice };
+    // Staff need the color and size to pack the right item.
+    const details = [product.color, product.size].filter(Boolean).join(", ");
+    const productName = details ? `${product.name} (${details})` : product.name;
+    return { ...item, productName, sku: product.sku, unitPrice: product.unitPrice };
   });
 
   const totalAmount = roundMoney(orderItems.reduce((total, item) => total + item.quantity * item.unitPrice, 0));
   if (!Number.isFinite(totalAmount)) throw new HttpError(400, "Order total exceeds supported limits.");
 
-  const { customer, email, notes } = input;
+  const { customer, email, notes, shopCustomerId } = input;
   return prisma.salesOrder.create({
-    data: { customer, email, notes, totalAmount, items: { create: orderItems } },
+    data: { customer, email, notes, shopCustomerId, totalAmount, items: { create: orderItems } },
     include: salesOrderDetails,
   });
 }
@@ -54,6 +57,18 @@ export async function transitionOrder(id: number, from: string[], status: string
     throw order ? new HttpError(409, conflictMessage) : new HttpError(404, "Order not found.");
   }
   return prisma.salesOrder.findUniqueOrThrow({ where: { id }, include: salesOrderDetails });
+}
+
+/** Records or clears that the money has arrived. A cancelled order cannot be newly marked as paid. */
+export async function setOrderPaid(id: number, paid: boolean) {
+  const changed = await prisma.salesOrder.updateMany({
+    where: { id, ...(paid ? { status: { not: "CANCELLED" }, paidAt: null } : {}) },
+    data: { paidAt: paid ? new Date() : null },
+  });
+  const order = await prisma.salesOrder.findUnique({ where: { id }, include: salesOrderDetails });
+  if (!order) throw new HttpError(404, "Order not found.");
+  if (changed.count !== 1 && !order.paidAt) throw new HttpError(409, "A cancelled order cannot be marked as paid.");
+  return order;
 }
 
 export function fulfillOrder(id: number) {

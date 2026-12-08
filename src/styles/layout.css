@@ -37,3 +37,10 @@ button:disabled { cursor: not-allowed; }
 .title-line h1 { margin: 0; color: #171b21; font-size: 31px; font-weight: 600; letter-spacing: -.8px; }
 .inventory-count { color: #9ba1aa; font-size: 17px; }
 .page-heading p { margin: 8px 0 0; color: #8b929c; font-size: 13px; }
+
+.shop-visit {
+  color: #43843f;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}

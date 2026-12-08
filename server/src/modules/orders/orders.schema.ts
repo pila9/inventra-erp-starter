@@ -5,6 +5,8 @@ export type SalesOrderInput = {
   email: string | null;
   notes: string | null;
   items: { productId: number; quantity: number }[];
+  /** Only the online shop sets this, after checking the customer's session. */
+  shopCustomerId?: number;
 };
 
 export function parseSalesOrder(value: unknown): Parsed<SalesOrderInput> {

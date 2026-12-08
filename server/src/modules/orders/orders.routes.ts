@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { requireId, route, valid } from "../../lib/route.js";
 import { parseSalesOrder } from "./orders.schema.js";
-import { createOrder, fulfillOrder, listOrders, transitionOrder } from "./orders.service.js";
+import { createOrder, fulfillOrder, listOrders, setOrderPaid, transitionOrder } from "./orders.service.js";
 
 export const ordersRouter = Router();
 
@@ -46,5 +46,19 @@ ordersRouter.post(
         "Only open or processing orders can be cancelled.",
       ),
     );
+  }),
+);
+
+ordersRouter.post(
+  "/:id/pay",
+  route(async (request, response) => {
+    response.json(await setOrderPaid(requireId(request, "Order"), true));
+  }),
+);
+
+ordersRouter.post(
+  "/:id/unpay",
+  route(async (request, response) => {
+    response.json(await setOrderPaid(requireId(request, "Order"), false));
   }),
 );

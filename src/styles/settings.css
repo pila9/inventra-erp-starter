@@ -13,3 +13,5 @@
 .settings-error { margin: 0 20px 15px; }
 .settings-actions { display: flex; justify-content: flex-end; padding: 15px 20px; border-top: 1px solid #eceef1; background: #fbfcfb; }
 .settings-actions .primary-button { height: 39px; }
+.khqr-card { margin-top: 16px; }
+.khqr-preview { width: 180px; max-width: 100%; border: 1px solid #dfe3e8; border-radius: 8px; }

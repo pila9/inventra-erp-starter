@@ -23,3 +23,92 @@
 .sale-stock b { color: #303945; font-weight: 600; }
 .sale-total { background: #eef5ed; color: #5b7657; }
 .sale-total b { color: #43843f; font-size: 16px; }
+
+.shop-fields {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid #e5e8ec;
+  border-radius: 8px;
+}
+
+.shop-fields legend {
+  padding: 0 6px;
+  color: #43843f;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.shop-fields img {
+  width: 96px;
+  height: 96px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.shop-fields input[type="file"] {
+  height: auto;
+  padding: 8px;
+}
+
+.shop-fields small {
+  color: #89919c;
+  font-size: 11px;
+}
+
+.slide-preview {
+  width: 100%;
+  max-height: 160px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.slide-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.slide-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 0;
+  border-top: 1px solid #eceef1;
+}
+
+.slide-list img {
+  width: 64px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.slide-list span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.form-hint {
+  margin: 0;
+  color: #a8722a;
+  font-size: 12px;
+}
+
+.form-warnings {
+  padding: 10px 12px;
+  border: 1px solid #ecd9a8;
+  border-radius: 8px;
+  background: #fdf7e6;
+  color: #7a5a12;
+  font-size: 12px;
+}
+
+.form-warnings ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
