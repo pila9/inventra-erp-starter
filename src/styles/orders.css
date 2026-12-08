@@ -1,0 +1,20 @@
+.order-heading { margin-bottom: 26px; }
+.order-summary .production-stat:last-child b { font-size: 18px; }
+.order-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 0 20px 17px; }
+.order-toolbar .search-field { width: min(340px, 55vw); }
+.order-toolbar .select-control { min-width: 150px; }
+.sales-order-table { min-width: 880px; }
+.sales-order-items { display: grid; gap: 6px; white-space: normal; }
+.sales-order-items > span { display: flex; justify-content: space-between; gap: 11px; min-width: 185px; color: #596471; font-size: 11px; }
+.sales-order-items small { color: #959da7; white-space: nowrap; }
+.order-status.open { background: #eff2ff; color: #5268b4; }
+.order-status.processing { background: #fff4e5; color: #b87e36; }
+.fulfill-order { display: inline-flex; align-items: center; gap: 6px; padding: 7px 9px; border: 1px solid #4d9648; border-radius: 6px; background: #509c4b; color: #fff; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.fulfill-order:hover { background: #478d43; }
+.sales-order-modal { width: min(100%, 560px); }
+.sales-item-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 84px 28px; align-items: end; gap: 9px; }
+.sales-item-row label { min-width: 0; }
+.sales-item-row select { min-width: 0; text-overflow: ellipsis; }
+.sales-item-row .remove-material { display: grid; width: 28px; height: 39px; place-items: center; border: 0; background: transparent; color: #9ca3ad; }
+.sales-item-row .material-availability { grid-column: 1 / -1; }
+.sales-order-modal .modal-form { max-height: calc(92vh - 74px); overflow: auto; }

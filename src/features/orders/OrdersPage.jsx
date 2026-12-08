@@ -1,0 +1,97 @@
+import { useState } from "react";
+import { Check, ClipboardList, Plus, ShoppingCart } from "lucide-react";
+import { Options, SearchField, SelectFilter } from "../../components/Controls.jsx";
+import { DataState, Footnote } from "../../components/Feedback.jsx";
+import { CardHeader, PageHeading, StatCard } from "../../components/Page.jsx";
+import { orderStatusLabels } from "../../constants/labels.js";
+import { formatMoney, matchesQuery, salesOrderNumber } from "../../utils/format.js";
+import { SalesOrderModal } from "./SalesOrderModal.jsx";
+import { SalesOrderTable } from "./SalesOrderTable.jsx";
+
+export function OrdersPage({ products, salesOrders }) {
+  const { data: orders, loading, error } = salesOrders;
+  const [creating, setCreating] = useState(false);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const saleProducts = products.filter((product) => product.category === "Finished Good");
+  const filtered = orders.filter(
+    (order) =>
+      matchesQuery(query, order.customer, order.email || "", salesOrderNumber(order.id)) &&
+      (statusFilter === "ALL" || order.status === statusFilter),
+  );
+  const pendingCount = orders.filter((order) => order.status === "OPEN" || order.status === "PROCESSING").length;
+  const fulfilledRevenue = orders
+    .filter((order) => order.status === "FULFILLED")
+    .reduce((total, order) => total + order.totalAmount, 0);
+
+  return (
+    <section className="content">
+      <PageHeading
+        className="order-heading"
+        title="Orders"
+        badge="Sales management"
+        description="Create customer orders, track fulfillment, and review sales totals."
+      />
+      <div className="production-summary order-summary">
+        <StatCard icon={ShoppingCart} label="Total orders" value={orders.length} />
+        <StatCard icon={ClipboardList} tone="planned-icon" label="Open / processing" value={pendingCount} />
+        <StatCard icon={Check} tone="completed-icon" label="Fulfilled revenue" value={formatMoney(fulfilledRevenue)} />
+      </div>
+      <div className="production-card">
+        <CardHeader title="Customer orders" description="Stock is deducted when an order is fulfilled.">
+          <button
+            className="primary-button"
+            type="button"
+            onClick={() => setCreating(true)}
+            disabled={!saleProducts.length}
+          >
+            <Plus size={17} /> Create order
+          </button>
+        </CardHeader>
+        {!saleProducts.length && (
+          <div className="production-hint">
+            Add at least one Finished Good in Inventory before creating a sales order.
+          </div>
+        )}
+        <div className="order-toolbar">
+          <SearchField
+            label="Search orders"
+            placeholder="Search customer or order number"
+            value={query}
+            onChange={setQuery}
+          />
+          <SelectFilter label="Filter orders by status" value={statusFilter} onChange={setStatusFilter}>
+            <option value="ALL">All statuses</option>
+            <Options labels={orderStatusLabels} />
+          </SelectFilter>
+        </div>
+        <DataState
+          loading={loading}
+          loadingLabel="Loading customer orders…"
+          error={error}
+          errorTitle="Could not load orders"
+          isEmpty={filtered.length === 0}
+          empty={{
+            icon: ShoppingCart,
+            title: orders.length ? "No matching orders" : "No customer orders yet",
+            message: orders.length
+              ? "Try another search or status filter."
+              : "Create an order to start tracking customer sales.",
+          }}
+        >
+          <SalesOrderTable
+            orders={filtered}
+            onProcess={salesOrders.process}
+            onFulfill={salesOrders.fulfill}
+            onCancel={salesOrders.cancel}
+          />
+        </DataState>
+      </div>
+      <Footnote>Orders do not reserve stock until fulfillment. Inventory is checked again when fulfilled.</Footnote>
+
+      {creating && (
+        <SalesOrderModal products={saleProducts} onSubmit={salesOrders.create} onClose={() => setCreating(false)} />
+      )}
+    </section>
+  );
+}

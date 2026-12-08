@@ -1,0 +1,57 @@
+import { StatusBadge } from "../../components/Controls.jsx";
+import { supportCategoryLabels, supportStatusLabels } from "../../constants/labels.js";
+import { formatDate, supportTicketNumber } from "../../utils/format.js";
+import { PriorityBadge } from "./PriorityBadge.jsx";
+
+export function TicketTable({ tickets, onView }) {
+  return (
+    <div className="production-table-wrap">
+      <table className="production-table support-table">
+        <thead>
+          <tr>
+            <th>TICKET</th>
+            <th>REQUESTER</th>
+            <th>CATEGORY</th>
+            <th>PRIORITY</th>
+            <th>STATUS</th>
+            <th>UPDATED</th>
+            <th>ACTION</th>
+          </tr>
+        </thead>
+        <tbody>
+          {tickets.map((ticket) => (
+            <tr key={ticket.id}>
+              <td>
+                <div className="support-subject">
+                  <code>{supportTicketNumber(ticket.id)}</code>
+                  <b>{ticket.subject}</b>
+                </div>
+              </td>
+              <td>
+                <div className="support-requester">
+                  <b>{ticket.requester}</b>
+                  <small>{ticket.email}</small>
+                </div>
+              </td>
+              <td>{supportCategoryLabels[ticket.category] || ticket.category}</td>
+              <td>
+                <PriorityBadge priority={ticket.priority} />
+              </td>
+              <td>
+                <StatusBadge status={ticket.status} labels={supportStatusLabels} />
+              </td>
+              <td>
+                <span className="support-date">{formatDate(ticket.updatedAt)}</span>
+              </td>
+              <td>
+                <button className="user-action-button" type="button" onClick={() => onView(ticket)}>
+                  View ticket
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
