@@ -14,7 +14,7 @@ Authentication uses email/password accounts, salted PBKDF2 password hashes, and 
 
 On first run, set `AUTH_SETUP_SECRET` in `.env` to a unique random value of at least 32 characters (for example, generate one with `openssl rand -hex 32`), restart the API, and use the setup screen to create the first administrator. Setup can only be completed once. The administrator can create team accounts and set an initial password in User Access. Existing profile records have no password until an administrator sets one. Signed-in users can change their own password from the profile menu. There is no email invitation or forgotten-password flow yet; an administrator resets a team member's password, so keep a separate recovery plan for the first administrator.
 
-Demo accounts are hidden by default. Setting `VITE_SHOW_DEMO_LOGINS=true` shows their passwords to every visitor, so use it only for a throwaway demo.
+This is a demo project, so the sign-in screen shows buttons that fill in a test account. Anyone who opens the site can use them, including the administrator. Set `VITE_SHOW_DEMO_LOGINS=false` before storing real data, and also change or disable those accounts.
 
 The User Access module manages team profile records, Admin/Manager/Staff roles, active/invited/disabled status, passwords, and per-module access settings. Only active administrator accounts can manage team access; non-admin accounts cannot grant themselves administrator or User Access privileges. Disabling or changing a user's password revokes their existing sessions.
 
