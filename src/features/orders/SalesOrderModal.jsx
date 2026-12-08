@@ -8,8 +8,8 @@ import { formatMoney } from "../../utils/format.js";
 const maxItems = 50;
 const blankItem = { productId: "", quantity: "1" };
 
-export function SalesOrderModal({ products, onSubmit, onClose }) {
-  const { form, bind, addRow, removeRow, updateRow } = useForm(() => ({
+export function SalesOrderModal({ products, customers, onSubmit, onClose }) {
+  const { form, setForm, bind, addRow, removeRow, updateRow } = useForm(() => ({
     customer: "",
     email: "",
     notes: "",
@@ -21,6 +21,12 @@ export function SalesOrderModal({ products, onSubmit, onClose }) {
     (sum, item) => sum + (productFor(item)?.unitPrice || 0) * (Number(item.quantity) || 0),
     0,
   );
+
+  /** Copies a saved customer into the order; the fields stay editable. */
+  function pickCustomer(id) {
+    const customer = customers.find((candidate) => candidate.id === Number(id));
+    if (customer) setForm((current) => ({ ...current, customer: customer.name, email: customer.email }));
+  }
 
   const submit = (event) =>
     run(event, async () => {
@@ -46,6 +52,19 @@ export function SalesOrderModal({ products, onSubmit, onClose }) {
       onClose={onClose}
     >
       <form className="modal-form" onSubmit={submit}>
+        {customers.length > 0 && (
+          <label>
+            Saved customer (optional)
+            <select defaultValue="" onChange={(event) => pickCustomer(event.target.value)}>
+              <option value="">Type a new customer below</option>
+              {customers.map((customer) => (
+                <option key={customer.id} value={customer.id}>
+                  {customer.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           Customer name
           <input required maxLength="120" {...bind("customer")} />

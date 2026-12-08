@@ -38,6 +38,13 @@ export const ordersApi = {
   cancel: (id) => post(`/orders/${id}/cancel`),
 };
 
+export const customersApi = {
+  list: () => api("/orders/customers"),
+  create: (input) => post("/orders/customers", input),
+  update: (id, input) => patch(`/orders/customers/${id}`, input),
+  remove: (id) => remove(`/orders/customers/${id}`),
+};
+
 export const reportsApi = {
   sales: (from, to) => api(`/reports/sales?${new URLSearchParams({ from, to })}`),
 };

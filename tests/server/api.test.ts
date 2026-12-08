@@ -123,3 +123,17 @@ test("users can change their own password, which signs out other sessions", asyn
   cookie = thisDevice;
   assert.equal((await call("POST", "/auth/login", { ...credentials, password: newPassword })).status, 200);
 });
+
+test("customers can be saved, edited and removed", async () => {
+  assert.equal((await call("POST", "/orders/customers", { name: " " })).status, 400);
+  assert.equal((await call("POST", "/orders/customers", { name: "Ada", email: "nope" })).status, 400);
+
+  const created = await call("POST", "/orders/customers", { name: " Ada ", email: "ada@example.com" });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.name, "Ada");
+  const path = `/orders/customers/${created.body.id}`;
+  assert.equal((await call("PATCH", path, { name: "Ada L", phone: "012" })).body.phone, "012");
+  assert.equal((await call("GET", "/orders/customers")).body.length, 1);
+  assert.equal((await call("DELETE", path)).status, 204);
+  assert.equal((await call("DELETE", path)).status, 404);
+});
