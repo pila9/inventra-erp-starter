@@ -1,0 +1,40 @@
+.access-heading { margin-bottom: 22px; }
+.access-notice { display: flex; align-items: center; gap: 9px; margin-bottom: 17px; padding: 12px 14px; border: 1px solid #dce7f2; border-radius: 8px; background: #f5f9fd; color: #55718d; font-size: 11px; line-height: 1.5; }
+.access-notice svg { flex: 0 0 auto; color: #587da1; }
+.access-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.access-card { min-width: 0; }
+.access-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 0 20px 17px; }
+.access-toolbar .search-field { width: min(340px, 55vw); }
+.access-toolbar .select-control { min-width: 150px; }
+.user-table { min-width: 940px; }
+.user-identity { display: flex; min-width: 190px; align-items: center; gap: 10px; }
+.user-avatar { display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; border-radius: 50%; background: #eff3ed; color: #53834e; font-size: 11px; font-weight: 700; }
+.user-identity b, .user-identity small { display: block; }
+.user-identity b { color: #323b47; font-size: 12px; font-weight: 600; }
+.user-identity small { margin-top: 4px; color: #9098a3; font-size: 10px; }
+.role-badge { display: inline-block; padding: 6px 9px; border-radius: 5px; font-size: 10px; font-weight: 600; }
+.role-badge.admin { background: #f1eefe; color: #7159b2; }
+.role-badge.manager { background: #eaf3fd; color: #4e79a3; }
+.role-badge.staff { background: #f0f2f3; color: #66717d; }
+.module-chips { display: flex; max-width: 350px; flex-wrap: wrap; gap: 5px; white-space: normal; }
+.module-chips span { padding: 4px 6px; border-radius: 4px; background: #f4f6f4; color: #627064; font-size: 9px; }
+.module-chips > small { color: #929aa4; font-size: 10px; }
+.user-status { display: inline-flex; align-items: center; gap: 6px; color: #68727e; font-size: 10px; }
+.user-status i { width: 7px; height: 7px; border-radius: 50%; background: #56a46a; }
+.user-status.invited i { background: #d29b47; }
+.user-status.disabled i { background: #9ba1a8; }
+.user-actions { display: flex; align-items: center; gap: 4px; }
+.user-action-button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 8px; border: 1px solid #e5e8eb; border-radius: 6px; background: #fff; color: #596471; font-size: 10px; white-space: nowrap; }
+.user-action-button:hover { background: #f7f8f8; }
+.user-remove-button { display: grid; width: 29px; height: 29px; place-items: center; border: 0; border-radius: 6px; background: transparent; color: #a1a7af; }
+.user-remove-button:hover { background: #fff2f0; color: #bd554c; }
+.user-access-modal { width: min(100%, 510px); }
+.user-form { max-height: calc(92vh - 74px); overflow: auto; }
+.permission-fieldset { display: grid; gap: 0; margin: 2px 0 0; padding: 0; border: 0; }
+.permission-fieldset legend { margin-bottom: 5px; color: #434d59; font-size: 12px; font-weight: 600; }
+.permission-fieldset > p { margin: 0 0 9px; color: #929aa4; font-size: 10px; line-height: 1.5; }
+.permission-row { display: flex !important; min-height: 47px; align-items: center; justify-content: space-between; gap: 12px !important; padding: 7px 3px; border-top: 1px solid #eef0f2; cursor: pointer; }
+.permission-row b, .permission-row small { display: block; }
+.permission-row b { color: #454e5a; font-size: 11px; font-weight: 600; }
+.permission-row small { margin-top: 3px; color: #989fa8; font-size: 9px; font-weight: 400; }
+.permission-row input { width: 16px; height: 16px; flex: 0 0 16px; accent-color: #509c4b; cursor: pointer; }

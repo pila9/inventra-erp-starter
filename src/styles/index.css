@@ -1,0 +1,16 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap");
+
+/* Order matters: later files override earlier ones, so keep responsive.css last. */
+@import "./base.css";
+@import "./layout.css";
+@import "./controls.css";
+@import "./overlays.css";
+@import "./production.css";
+@import "./orders.css";
+@import "./reports.css";
+@import "./users.css";
+@import "./support.css";
+@import "./settings.css";
+@import "./dashboard.css";
+@import "./auth.css";
+@import "./responsive.css";

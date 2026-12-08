@@ -1,0 +1,30 @@
+import { isEmail, isRecord, parseLineItems, type Parsed } from "../../lib/validation.js";
+
+export type SalesOrderInput = {
+  customer: string;
+  email: string | null;
+  notes: string | null;
+  items: { productId: number; quantity: number }[];
+};
+
+export function parseSalesOrder(value: unknown): Parsed<SalesOrderInput> {
+  if (!isRecord(value)) return "An order object is required.";
+  const { customer, email, notes, items } = value;
+  if (typeof customer !== "string" || !customer.trim()) return "Customer name is required.";
+  if (customer.trim().length > 120) return "Customer name must be 120 characters or fewer.";
+  if (email !== undefined && email !== null && typeof email !== "string") return "Customer email must be text.";
+  const cleanEmail = typeof email === "string" ? email.trim() : "";
+  if (cleanEmail && !isEmail(cleanEmail)) return "Enter a valid customer email address.";
+  if (notes !== undefined && notes !== null && typeof notes !== "string") return "Order notes must be text.";
+  const cleanNotes = typeof notes === "string" ? notes.trim() : "";
+  if (cleanNotes.length > 500) return "Order notes must be 500 characters or fewer.";
+  const parsedItems = parseLineItems(items, "quantity", {
+    count: "Add between 1 and 50 order items.",
+    shape: "Each order item must be an object.",
+    product: "Each order item must reference a valid product.",
+    quantity: "Order item quantities must be positive whole numbers.",
+    duplicate: "A product may only appear once per order.",
+  });
+  if (typeof parsedItems === "string") return parsedItems;
+  return { customer: customer.trim(), email: cleanEmail || null, notes: cleanNotes || null, items: parsedItems };
+}

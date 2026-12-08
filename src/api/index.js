@@ -1,0 +1,59 @@
+// Every endpoint the UI calls, in one place. Change a URL or method here only.
+import { api } from "./client.js";
+
+const post = (path, body) => api(path, { method: "POST", body });
+const patch = (path, body) => api(path, { method: "PATCH", body });
+const remove = (path) => api(path, { method: "DELETE" });
+
+export const authApi = {
+  status: () => api("/auth/status"),
+  me: () => api("/auth/me"),
+  setup: (input) => post("/auth/setup", input),
+  login: (input) => post("/auth/login", input),
+  logout: () => post("/auth/logout"),
+};
+
+export const productsApi = {
+  list: () => api("/products"),
+  create: (input) => post("/products", input),
+  recordSale: (id, quantity) => post(`/products/${id}/sales`, { quantity }),
+  remove: (id) => remove(`/products/${id}`),
+};
+
+export const productionApi = {
+  list: () => api("/production/orders"),
+  create: (input) => post("/production/orders", input),
+  complete: (id) => post(`/production/orders/${id}/complete`),
+  cancel: (id) => post(`/production/orders/${id}/cancel`),
+};
+
+export const ordersApi = {
+  list: () => api("/orders"),
+  create: (input) => post("/orders", input),
+  process: (id) => post(`/orders/${id}/process`),
+  fulfill: (id) => post(`/orders/${id}/fulfill`),
+  cancel: (id) => post(`/orders/${id}/cancel`),
+};
+
+export const reportsApi = {
+  sales: (from, to) => api(`/reports/sales?${new URLSearchParams({ from, to })}`),
+};
+
+export const usersApi = {
+  list: () => api("/users"),
+  create: (input) => post("/users", input),
+  update: (id, input) => patch(`/users/${id}`, input),
+  remove: (id) => remove(`/users/${id}`),
+};
+
+export const supportApi = {
+  list: () => api("/support/tickets"),
+  create: (input) => post("/support/tickets", input),
+  setStatus: (id, status) => patch(`/support/tickets/${id}`, { status }),
+  reply: (id, message) => post(`/support/tickets/${id}/replies`, { message }),
+};
+
+export const settingsApi = {
+  get: () => api("/settings"),
+  update: (input) => patch("/settings", input),
+};

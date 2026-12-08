@@ -1,0 +1,32 @@
+import { isEmail, isRecord, maxDatabaseInteger, type Parsed } from "../../lib/validation.js";
+
+export type AppSettingsInput = {
+  businessName: string;
+  contactEmail: string;
+  phone: string;
+  address: string;
+  defaultLowStockThreshold: number;
+};
+
+export function parseAppSettings(value: unknown): Parsed<AppSettingsInput> {
+  if (!isRecord(value)) return "A settings object is required.";
+  const { businessName, contactEmail, phone, address, defaultLowStockThreshold } = value;
+  if (typeof businessName !== "string" || !businessName.trim()) return "Business name is required.";
+  if (businessName.trim().length > 120) return "Business name must be 120 characters or fewer.";
+  if (typeof contactEmail !== "string") return "Contact email must be text.";
+  const normalizedEmail = contactEmail.trim().toLowerCase();
+  if (normalizedEmail && !isEmail(normalizedEmail)) return "Enter a valid contact email address.";
+  if (typeof phone !== "string" || phone.trim().length > 40) return "Phone number must be 40 characters or fewer.";
+  if (typeof address !== "string" || address.trim().length > 500) return "Address must be 500 characters or fewer.";
+  const threshold = Number(defaultLowStockThreshold);
+  if (!Number.isSafeInteger(defaultLowStockThreshold) || threshold < 0 || threshold > maxDatabaseInteger) {
+    return "Default low-stock threshold must be a non-negative whole number.";
+  }
+  return {
+    businessName: businessName.trim(),
+    contactEmail: normalizedEmail,
+    phone: phone.trim(),
+    address: address.trim(),
+    defaultLowStockThreshold: threshold,
+  };
+}

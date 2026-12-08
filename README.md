@@ -20,12 +20,21 @@ The Support module tracks customer help requests with category, priority, status
 
 The Settings module saves the workspace business name and contact details, along with the default low-stock threshold for products created in the future. Changing that default does not modify existing product thresholds.
 
-The Settings module saves the workspace business name and contact details, along with the default low-stock threshold for products created in the future. Changing that default does not modify existing product thresholds.
-
 ## Requirements
 
 - Node.js 20 or newer
 - npm
+
+## Project structure
+
+```
+server/src/   Express API: app.ts, modules/ (one folder per feature), middleware/, lib/
+src/          React app: features/ (one folder per screen), components/, hooks/, api/, utils/
+prisma/       Database schemas (SQLite for development, PostgreSQL for production)
+tests/        API and utility tests
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions and how to add a module.
 
 ## Run locally
 
@@ -39,9 +48,9 @@ npm run dev
 
 Open the Vite URL printed in the terminal (defaults to port 5178). Vite proxies `/api` requests to the Node API configured by `API_PORT`. The sample products are added only when the database is empty. Change `VITE_PORT` or `API_PORT` in `.env` if either port is already in use.
 
-## Inventory API
+## REST API
 
-The REST API is implemented in `server/src/index.ts`:
+Routes live in `server/src/modules/<name>/<name>.routes.ts`:
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
@@ -64,8 +73,6 @@ The REST API is implemented in `server/src/index.ts`:
 | `POST` | `/api/support/tickets` | Create a support ticket |
 | `PATCH` | `/api/support/tickets/:id` | Update a ticket status |
 | `POST` | `/api/support/tickets/:id/replies` | Add a Support team reply |
-| `GET` | `/api/settings` | Get workspace settings |
-| `PATCH` | `/api/settings` | Update workspace settings |
 | `GET` | `/api/settings` | Get workspace settings |
 | `PATCH` | `/api/settings` | Update workspace settings |
 | `GET` | `/api/orders` | List customer sales orders and their line items |
@@ -109,7 +116,11 @@ The API and UI share the deployed origin, so no separate API URL or CORS configu
 - `npm run dev` — start the Vite frontend and Node API
 - `npm run build` — type-check the API and build the frontend
 - `npm run start:api` — start the compiled Node API after building
-- `npm run check` — type-check the TypeScript API
+- `npm run check` — type-check the TypeScript API and tests
+- `npm run lint` — run ESLint
+- `npm run format` — format code with Prettier
+- `npm test` — run the tests against a temporary SQLite database
+- `npm run verify` — lint, format check, tests, and build (same as CI)
 - `npm run db:push` — synchronize the Prisma schema with the database
 - `npm run db:seed` — add starter inventory to an empty database
 - `npm run db:studio` — open Prisma Studio
