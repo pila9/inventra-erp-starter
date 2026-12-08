@@ -1,3 +1,4 @@
+import { config } from "../../config.js";
 import { Router, type Request, type Response } from "express";
 import { HttpError } from "../../lib/httpError.js";
 import { sendImage } from "../../lib/image.js";
@@ -6,7 +7,7 @@ import { enforceRateLimit } from "../../lib/rateLimit.js";
 import { requireId, route, valid } from "../../lib/route.js";
 import { isRecord } from "../../lib/validation.js";
 import { createOrder } from "../orders/orders.service.js";
-import { shopKhqr } from "../settings/khqr.service.js";
+import { findKhqr } from "../settings/khqr.service.js";
 import { listSlides } from "../slides/slides.service.js";
 import { parseSupportTicket } from "../support/support.schema.js";
 import { shopAccountRouter } from "./shop.account.routes.js";
@@ -31,7 +32,7 @@ shopRouter.get(
   route(async (_request, response) => {
     const [settings, khqr, slides, products] = await Promise.all([
       prisma.appSettings.findUnique({ where: { id: 1 } }),
-      shopKhqr(),
+      findKhqr(),
       listSlides((id) => `/api/shop/slides/${id}`, { active: true }, 8),
       prisma.product.findMany({
         where: { category: "Finished Good", shopCategory: { not: "" } },
@@ -52,7 +53,11 @@ shopRouter.get(
     ]);
     response.json({
       slides,
-      khqr: khqr && { name: khqr.name, imageUrl: `/api/shop/khqr?v=${khqr.updatedAt.getTime()}` },
+      khqr: khqr && {
+        name: khqr.name,
+        imageUrl: `/api/shop/khqr?v=${khqr.updatedAt.getTime()}`,
+        demo: config.shopPaymentsAreDemo,
+      },
       business: {
         name: settings?.businessName || "My business",
         email: settings?.contactEmail || "",
@@ -94,7 +99,7 @@ shopRouter.get(
 shopRouter.get(
   "/khqr",
   route(async (_request, response) => {
-    const khqr = await shopKhqr();
+    const khqr = await findKhqr();
     if (!khqr) throw new HttpError(404, "KHQR payment is not available.");
     // Never cached: customers must not pay to a replaced code.
     sendImage(response, khqr.image, "no-store");
@@ -109,7 +114,7 @@ shopRouter.post(
     const body = isRecord(request.body) ? request.body : {};
     // Name and email come from the account, not from the browser.
     const input = valid(parseShopOrder({ ...body, customer: account.name, email: account.email }));
-    if (body.payment === "KHQR" && !(await shopKhqr())) {
+    if (body.payment === "KHQR" && !(await findKhqr())) {
       throw new HttpError(400, "KHQR payment is not available. Choose another way to pay.");
     }
     try {

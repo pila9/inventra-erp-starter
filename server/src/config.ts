@@ -21,8 +21,8 @@ export const config = {
     if (process.env.VITE_SHOW_DEMO_LOGINS === "false") return [];
     return ["dara.vann@demo.example", "admin@inventra.local"];
   },
-  /** On the public site, demo logins let any visitor swap the payment code, so it is not offered. */
-  get shopPaymentsLocked(): boolean {
+  /** On the public site, demo logins let any visitor swap the payment code, so the shop warns not to pay. */
+  get shopPaymentsAreDemo(): boolean {
     return this.isServerless && this.demoAccountEmails.length > 0;
   },
 };
