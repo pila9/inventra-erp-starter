@@ -1,5 +1,6 @@
 import { roundMoney } from "../../lib/money.js";
 import { prisma } from "../../lib/prisma.js";
+import { analyzeSales } from "./reports.analysis.js";
 
 export const dayMs = 86_400_000;
 
@@ -84,10 +85,22 @@ export function summarizeSales(orders: FulfilledOrder[], fromDate: Date, toDate:
 }
 
 export async function salesReport(fromDate: Date, toDate: Date) {
-  const orders = await prisma.salesOrder.findMany({
-    where: { status: "FULFILLED", fulfilledAt: { gte: fromDate, lt: new Date(toDate.getTime() + dayMs) } },
-    include: { items: true },
-    orderBy: { fulfilledAt: "asc" },
-  });
-  return summarizeSales(orders, fromDate, toDate);
+  const end = new Date(toDate.getTime() + dayMs);
+  const periodLength = end.getTime() - fromDate.getTime();
+  const previousFrom = new Date(fromDate.getTime() - periodLength);
+  const fulfilledBetween = (gte: Date, lt: Date) =>
+    prisma.salesOrder.findMany({
+      where: { status: "FULFILLED", fulfilledAt: { gte, lt } },
+      include: { items: true },
+      orderBy: { fulfilledAt: "asc" },
+    });
+  const [orders, previous, products] = await Promise.all([
+    fulfilledBetween(fromDate, end),
+    fulfilledBetween(previousFrom, fromDate),
+    prisma.product.findMany({ select: { id: true, name: true, sku: true, category: true, stock: true } }),
+  ]);
+  return {
+    ...summarizeSales(orders, fromDate, toDate),
+    analysis: analyzeSales(orders, previous, products, periodLength / dayMs),
+  };
 }

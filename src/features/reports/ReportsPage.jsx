@@ -5,6 +5,7 @@ import { PageHeading } from "../../components/Page.jsx";
 import { useMountEffect } from "../../hooks/useMountEffect.js";
 import { downloadCsv } from "../../utils/csv.js";
 import { lastDays } from "../../utils/date.js";
+import { AnalysisSection } from "./AnalysisSection.jsx";
 import { DailySalesChart } from "./DailySalesChart.jsx";
 import { OrderDetailsTable } from "./OrderDetailsTable.jsx";
 import { ReportSummary } from "./ReportSummary.jsx";
@@ -99,6 +100,7 @@ export function ReportsPage({ salesReport }) {
               <DailySalesChart days={report.daily} />
               <TopProducts products={report.topProducts} />
             </div>
+            <AnalysisSection analysis={report.analysis} from={report.from} to={report.to} />
             <OrderDetailsTable rows={report.orderRows} from={report.from} to={report.to} />
           </>
         )
