@@ -10,5 +10,7 @@ export const shopApi = {
   login: (input) => post("/shop/account/login", input),
   logout: () => post("/shop/account/logout"),
   myOrders: () => api("/shop/account/orders"),
+  updateProfile: (input) => api("/shop/account", { method: "PATCH", body: input }),
+  changePassword: (input) => post("/shop/account/password", input),
   message: (input) => post("/shop/messages", input),
 };

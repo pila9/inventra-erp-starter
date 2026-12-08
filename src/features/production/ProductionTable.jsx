@@ -6,7 +6,7 @@ import { formatDate, productionOrderNumber } from "../../utils/format.js";
 export function ProductionTable({ orders, onComplete, onCancel }) {
   return (
     <div className="production-table-wrap">
-      <table className="production-table">
+      <table className="stack-table production-table">
         <thead>
           <tr>
             <th>ORDER</th>
@@ -24,14 +24,14 @@ export function ProductionTable({ orders, onComplete, onCancel }) {
                 <code>{productionOrderNumber(order.id)}</code>
                 <small className="order-date">{formatDate(order.createdAt)}</small>
               </td>
-              <td>
+              <td data-label="Finished product">
                 <b>{order.outputProduct.name}</b>
                 <small className="order-date">{order.outputProduct.sku}</small>
               </td>
-              <td>
+              <td data-label="Quantity">
                 <b>{order.quantity}</b> units
               </td>
-              <td>
+              <td data-label="Bill of materials">
                 <div className="bom-list">
                   {order.materials.map((material) => (
                     <span key={material.id}>
@@ -41,10 +41,10 @@ export function ProductionTable({ orders, onComplete, onCancel }) {
                   ))}
                 </div>
               </td>
-              <td>
+              <td data-label="Status">
                 <StatusBadge status={order.status} labels={productionStatusLabels} />
               </td>
-              <td>
+              <td data-label="Action">
                 {order.status === "PLANNED" ? (
                   <div className="production-actions">
                     <button className="complete-order" type="button" onClick={() => onComplete(order.id)}>

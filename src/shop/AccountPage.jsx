@@ -1,14 +1,10 @@
 import { useState } from "react";
+import { LogOut, Package, UserRound } from "lucide-react";
 import { useForm } from "../hooks/useForm.js";
-import { useMountEffect } from "../hooks/useMountEffect.js";
-import { useResource } from "../hooks/useResource.js";
 import { useSubmit } from "../hooks/useSubmit.js";
-import { formatDate, formatMoney } from "../utils/format.js";
-import { KhqrPayment } from "./KhqrPayment.jsx";
+import { MyOrders } from "./MyOrders.jsx";
+import { ProfileForms } from "./ProfileForms.jsx";
 import { shopApi } from "./shopApi.js";
-
-const progress = ["OPEN", "PROCESSING", "FULFILLED"];
-const statusText = { OPEN: "Received", PROCESSING: "Being prepared", FULFILLED: "Completed", CANCELLED: "Cancelled" };
 
 function SignInForm({ onSignedIn }) {
   const [joining, setJoining] = useState(false);
@@ -74,69 +70,50 @@ function SignInForm({ onSignedIn }) {
   );
 }
 
-function MyOrders({ customer, khqr, onSignOut }) {
-  const orders = useResource(shopApi.myOrders, { initialLoading: true });
-  useMountEffect(() => {
-    orders.load();
-  });
+const tabs = [
+  ["orders", "My orders", Package],
+  ["profile", "My profile", UserRound],
+];
 
+const initials = (name) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => [...word][0].toUpperCase())
+    .join("");
+
+function Dashboard({ customer, khqr, onUpdated, onSignOut }) {
+  const [tab, setTab] = useState("orders");
   return (
-    <section className="shop-panel narrow">
-      <h1>Hello, {customer.name}</h1>
-      <p>
-        {customer.email} ·{" "}
-        <button className="link-button" type="button" onClick={onSignOut}>
-          Sign out
+    <div className="account">
+      <header className="account-card">
+        <span className="avatar" aria-hidden="true">
+          {initials(customer.name)}
+        </span>
+        <div>
+          <h1>Hello, {customer.name}</h1>
+          <p>{customer.email}</p>
+        </div>
+        <button className="shop-button secondary" type="button" onClick={onSignOut}>
+          <LogOut size={16} aria-hidden="true" /> Sign out
         </button>
-      </p>
-      <h2>My orders</h2>
-      {orders.loading && <p>Loading…</p>}
-      {orders.error && (
-        <p className="shop-error" role="alert">
-          {orders.error}
-        </p>
-      )}
-      {orders.data?.length === 0 && <p>You have no orders yet.</p>}
-      {orders.data?.map((order) => (
-        <article className="track-result" key={order.id}>
-          <h3>
-            {order.orderNumber}: {statusText[order.status] ?? order.status}
-          </h3>
-          {order.status !== "CANCELLED" && (
-            <ol className="progress">
-              {progress.map((status, index) => (
-                <li key={status} className={index <= progress.indexOf(order.status) ? "done" : undefined}>
-                  {statusText[status]}
-                </li>
-              ))}
-            </ol>
-          )}
-          <p>
-            {formatDate(order.createdAt)} · {formatMoney(order.totalAmount)}
-            {order.paid && " · Payment received"}
-          </p>
-          <ul>
-            {order.items.map((item) => (
-              <li key={item.id}>
-                {item.productName} × {item.quantity}
-              </li>
-            ))}
-          </ul>
-          {order.payByKhqr && !order.paid && khqr && ["OPEN", "PROCESSING"].includes(order.status) && (
-            <details>
-              <summary>Pay with KHQR (skip if you already paid)</summary>
-              <KhqrPayment khqr={khqr} amount={order.totalAmount} orderNumber={order.orderNumber} />
-            </details>
-          )}
-        </article>
-      ))}
-    </section>
+      </header>
+      <div className="account-tabs">
+        {tabs.map(([id, label, Icon]) => (
+          <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>
+            <Icon size={16} aria-hidden="true" /> {label}
+          </button>
+        ))}
+      </div>
+      {tab === "orders" ? <MyOrders khqr={khqr} /> : <ProfileForms customer={customer} onUpdated={onUpdated} />}
+    </div>
   );
 }
 
-export function AccountPage({ customer, khqr, onSignedIn, onSignOut }) {
+export function AccountPage({ customer, khqr, onSignedIn, onUpdated, onSignOut }) {
   return customer ? (
-    <MyOrders customer={customer} khqr={khqr} onSignOut={onSignOut} />
+    <Dashboard customer={customer} khqr={khqr} onUpdated={onUpdated} onSignOut={onSignOut} />
   ) : (
     <SignInForm onSignedIn={onSignedIn} />
   );

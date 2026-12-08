@@ -6,6 +6,9 @@ export const defaultAppSettings = {
   contactEmail: "",
   phone: "",
   address: "",
+  telegram: "",
+  whatsapp: "",
+  facebook: "",
   defaultLowStockThreshold: 5,
 };
 

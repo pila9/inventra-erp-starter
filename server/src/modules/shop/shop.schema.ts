@@ -6,6 +6,22 @@ export const maxShopQuantity = 100;
 export const maxShopItems = 20;
 export const paymentMethods = ["Cash on delivery", "Bank transfer", "KHQR"] as const;
 
+const phonePattern = /^[+\d][\d\s-]{5,29}$/;
+
+/** What a customer may change about themselves. Phone and address may be left empty. */
+export function parseProfile(value: unknown): Parsed<{ name: string; phone: string; address: string }> {
+  const { name, phone, address } = isRecord(value) ? value : {};
+  if (typeof name !== "string" || !name.trim()) return "Your name is required.";
+  if (name.trim().length > 120) return "Your name must be 120 characters or fewer.";
+  if (typeof phone !== "string" || (phone.trim() && !phonePattern.test(phone.trim()))) {
+    return "Enter a phone number we can call.";
+  }
+  if (typeof address !== "string" || address.trim().length > 300) {
+    return "Delivery address must be 300 characters or fewer.";
+  }
+  return { name: name.trim(), phone: phone.trim(), address: address.trim() };
+}
+
 export function parseShopOrder(value: unknown): Parsed<SalesOrderInput> {
   const order = parseSalesOrder(value);
   if (typeof order === "string") return order;
@@ -15,8 +31,7 @@ export function parseShopOrder(value: unknown): Parsed<SalesOrderInput> {
     return `You can order up to ${maxShopQuantity} of each product online. Contact us for larger orders.`;
   }
   const { phone, address, payment } = value as Record<string, unknown>;
-  if (typeof phone !== "string" || !/^[+\d][\d\s-]{5,29}$/.test(phone.trim()))
-    return "Enter a phone number we can call.";
+  if (typeof phone !== "string" || !phonePattern.test(phone.trim())) return "Enter a phone number we can call.";
   if (typeof address !== "string" || !address.trim()) return "Enter your delivery address.";
   if (address.trim().length > 300) return "Delivery address must be 300 characters or fewer.";
   if (!isOneOf(paymentMethods, payment)) return "Choose how you want to pay.";

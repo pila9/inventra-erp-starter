@@ -58,6 +58,19 @@ export function SettingsPage({ settings }) {
                 Business address
                 <textarea maxLength="500" rows="3" {...bind("address")} placeholder="Optional" />
               </label>
+              <p className="form-hint">Chat links for the online shop. Leave a box empty to hide that button.</p>
+              <label>
+                Telegram
+                <input maxLength="200" {...bind("telegram")} placeholder="@yourshop or +855 12 345 678" />
+              </label>
+              <label>
+                WhatsApp number
+                <input type="tel" maxLength="200" {...bind("whatsapp")} placeholder="+855 12 345 678" />
+              </label>
+              <label>
+                Facebook page
+                <input maxLength="200" {...bind("facebook")} placeholder="https://facebook.com/yourshop" />
+              </label>
             </div>
             <div className="settings-section">
               <div>

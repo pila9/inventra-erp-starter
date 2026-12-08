@@ -4,6 +4,7 @@
 .order-toolbar .search-field { width: min(340px, 55vw); }
 .order-toolbar .select-control { min-width: 150px; }
 .sales-order-table { min-width: 880px; }
+.sales-order-table .production-actions { flex-wrap: wrap; min-width: 170px; }
 .sales-order-items { display: grid; gap: 6px; white-space: normal; }
 .sales-order-items > span { display: flex; justify-content: space-between; gap: 11px; min-width: 185px; color: #596471; font-size: 11px; }
 .sales-order-items small { color: #959da7; white-space: nowrap; }
