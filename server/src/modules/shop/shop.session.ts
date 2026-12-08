@@ -9,7 +9,7 @@ import { tokenHash } from "../../lib/session.js";
 const cookieName = "inventra_shop";
 const lifetimeMs = 30 * 24 * 60 * 60 * 1000;
 
-const tokenFrom = (request: Request) =>
+export const shopTokenFrom = (request: Request) =>
   new RegExp(`(?:^|;\\s*)${cookieName}=([A-Za-z0-9_-]+)`).exec(request.headers.cookie || "")?.[1];
 
 function writeCookie(response: Response, token: string, maxAgeSeconds: number) {
@@ -28,14 +28,14 @@ export async function startShopSession(customerId: number, response: Response) {
 }
 
 export async function endShopSession(request: Request, response: Response) {
-  const token = tokenFrom(request);
+  const token = shopTokenFrom(request);
   if (token) await prisma.shopSession.deleteMany({ where: { tokenHash: tokenHash(token) } });
   writeCookie(response, "", 0);
 }
 
 /** The signed-in shop customer, or null. */
 export async function findShopCustomer(request: Request) {
-  const token = tokenFrom(request);
+  const token = shopTokenFrom(request);
   if (!token) return null;
   const session = await prisma.shopSession.findUnique({
     where: { tokenHash: tokenHash(token) },

@@ -23,7 +23,7 @@ export function ProductTable({ products, selectedIds, onToggle, onSell, onReceiv
   const allSelected = products.length > 0 && products.every((product) => selectedIds.includes(product.id));
 
   return (
-    <table>
+    <table className="stack-table">
       <thead>
         <tr>
           <th className="check-cell">
@@ -78,19 +78,19 @@ export function ProductTable({ products, selectedIds, onToggle, onSell, onReceiv
                   </span>
                 </div>
               </td>
-              <td>{product.category}</td>
-              <td>
+              <td data-label="Category">{product.category}</td>
+              <td data-label="SKU">
                 <code>{product.sku}</code>
               </td>
-              <td>{product.incoming}</td>
-              <td>
+              <td data-label="Incoming">{product.incoming}</td>
+              <td data-label="Stock">
                 <span className="stock-value">{product.stock}</span>
                 {status.className !== "good" && (
                   <span className={`stock-label ${status.className}`}>{status.label}</span>
                 )}
               </td>
-              <td>{formatMoney(product.unitPrice)}</td>
-              <td>
+              <td data-label="Unit price">{formatMoney(product.unitPrice)}</td>
+              <td data-label="Action">
                 <div className="row-actions">
                   <RowAction
                     icon={ShoppingCart}

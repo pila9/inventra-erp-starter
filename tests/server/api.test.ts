@@ -201,6 +201,9 @@ test("the shop hides stock, needs an account to order and shows orders only to t
   );
   assert.equal((await call("GET", "/shop/account")).body.customer.phone, "012 345 678");
   assert.equal(mine.body[0].items[0].productName, "Rose dress (Rose, S)");
+  const [bought] = mine.body[0].items;
+  assert.equal(bought.unitPrice * bought.quantity, 25);
+  assert.equal(bought.category, "Dresses");
 
   // Another customer sees none of it.
   await call("POST", "/shop/account/register", { ...shopper, email: "other@example.com" });
@@ -210,6 +213,17 @@ test("the shop hides stock, needs an account to order and shows orders only to t
   assert.equal((await call("POST", "/shop/account/login", { ...shopper, password: "wrong-password" })).status, 400);
   assert.equal((await call("POST", "/shop/account/login", shopper)).status, 200);
   assert.equal((await call("GET", "/shop/account/orders")).body.length, 1);
+
+  const profile = { name: "New Name", phone: "012 999 888", address: "Street 2" };
+  assert.equal((await call("PATCH", "/shop/account", { ...profile, phone: "abc" })).status, 400);
+  const updated = await call("PATCH", "/shop/account", { ...profile, email: "stolen@example.com" });
+  assert.deepEqual(updated.body.customer, { ...profile, email: "v@example.com" }, "the email cannot be changed");
+
+  const change = { currentPassword: shopper.password, newPassword: "a-new-password" };
+  assert.equal((await call("POST", "/shop/account/password", { ...change, currentPassword: "nope" })).status, 400);
+  assert.equal((await call("POST", "/shop/account/password", change)).status, 204);
+  assert.equal((await call("GET", "/shop/account/orders")).status, 200, "this device stays signed in");
+  assert.equal((await call("POST", "/shop/account/login", shopper)).status, 400, "the old password stops working");
 
   const message = { name: "Visitor", email: "v@example.com", subject: "Hello", message: "A question" };
   assert.equal((await call("POST", "/shop/messages", message)).status, 201);

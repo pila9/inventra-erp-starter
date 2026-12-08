@@ -6,7 +6,7 @@ import { PriorityBadge } from "./PriorityBadge.jsx";
 export function TicketTable({ tickets, onView }) {
   return (
     <div className="production-table-wrap">
-      <table className="production-table support-table">
+      <table className="stack-table production-table support-table">
         <thead>
           <tr>
             <th>TICKET</th>
@@ -27,23 +27,23 @@ export function TicketTable({ tickets, onView }) {
                   <b>{ticket.subject}</b>
                 </div>
               </td>
-              <td>
+              <td data-label="Requester">
                 <div className="support-requester">
                   <b>{ticket.requester}</b>
                   <small>{ticket.email}</small>
                 </div>
               </td>
-              <td>{supportCategoryLabels[ticket.category] || ticket.category}</td>
-              <td>
+              <td data-label="Category">{supportCategoryLabels[ticket.category] || ticket.category}</td>
+              <td data-label="Priority">
                 <PriorityBadge priority={ticket.priority} />
               </td>
-              <td>
+              <td data-label="Status">
                 <StatusBadge status={ticket.status} labels={supportStatusLabels} />
               </td>
-              <td>
+              <td data-label="Updated">
                 <span className="support-date">{formatDate(ticket.updatedAt)}</span>
               </td>
-              <td>
+              <td data-label="Action">
                 <button className="user-action-button" type="button" onClick={() => onView(ticket)}>
                   View ticket
                 </button>

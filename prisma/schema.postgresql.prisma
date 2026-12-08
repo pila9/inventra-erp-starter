@@ -135,6 +135,9 @@ model AppSettings {
   contactEmail             String   @default("")
   phone                    String   @default("")
   address                  String   @default("")
+  telegram                 String   @default("")
+  whatsapp                 String   @default("")
+  facebook                 String   @default("")
   defaultLowStockThreshold Int      @default(5)
   authSetupComplete        Boolean  @default(false)
   updatedAt                DateTime @updatedAt

@@ -6,7 +6,7 @@ import { initials } from "../../utils/format.js";
 export function UserTable({ users, currentUserId, onEdit, onToggleStatus, onDelete }) {
   return (
     <div className="production-table-wrap">
-      <table className="production-table user-table">
+      <table className="stack-table production-table user-table">
         <thead>
           <tr>
             <th>TEAM MEMBER</th>
@@ -31,10 +31,10 @@ export function UserTable({ users, currentUserId, onEdit, onToggleStatus, onDele
                     </span>
                   </div>
                 </td>
-                <td>
+                <td data-label="Role">
                   <span className={`role-badge ${user.role.toLowerCase()}`}>{roleLabels[user.role]}</span>
                 </td>
-                <td>
+                <td data-label="Module access">
                   <div className="module-chips">
                     {enabled.length ? (
                       enabled.map((module) => <span key={module.key}>{module.label}</span>)
@@ -43,13 +43,13 @@ export function UserTable({ users, currentUserId, onEdit, onToggleStatus, onDele
                     )}
                   </div>
                 </td>
-                <td>
+                <td data-label="Status">
                   <span className={`user-status ${user.status.toLowerCase()}`}>
                     <i />
                     {userStatusLabels[user.status]}
                   </span>
                 </td>
-                <td>
+                <td data-label="Action">
                   <div className="user-actions" title={user.isDemo ? "Shared demo account, locked" : undefined}>
                     <button
                       className="user-action-button"

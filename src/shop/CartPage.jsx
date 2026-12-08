@@ -10,7 +10,7 @@ import { QuantityStepper } from "./QuantityStepper.jsx";
 import { shopApi } from "./shopApi.js";
 import { cartLines } from "./useCart.js";
 
-export function CartPage({ products, cart, customer, khqr }) {
+export function CartPage({ products, cart, customer, khqr, onPlaced }) {
   const { form, bind } = useForm({
     phone: customer.phone,
     address: customer.address,
@@ -30,6 +30,8 @@ export function CartPage({ products, cart, customer, khqr }) {
       });
       setPlaced({ ...order, payment: form.payment });
       cart.clear();
+      // The server remembers these for next time; keep the profile page in step.
+      onPlaced({ phone: form.phone.trim(), address: form.address.trim() });
     });
 
   if (placed) {

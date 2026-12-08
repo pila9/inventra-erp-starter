@@ -63,6 +63,9 @@ shopRouter.get(
         email: settings?.contactEmail || "",
         phone: settings?.phone || "",
         address: settings?.address || "",
+        telegram: settings?.telegram || "",
+        whatsapp: settings?.whatsapp || "",
+        facebook: settings?.facebook || "",
       },
       products: products.map(({ stock, image, ...product }) => ({
         ...product,
