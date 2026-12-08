@@ -140,3 +140,13 @@ model AuthSession {
   @@index([userId])
   @@index([expiresAt])
 }
+
+/// Address book for orders. Orders keep their own copy of the name, so edits here never rewrite history.
+model Customer {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @default("")
+  phone     String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, ClipboardList, Download, Plus, ShoppingCart } from "lucide-react";
+import { Check, ClipboardList, Download, Plus, ShoppingCart, Users } from "lucide-react";
 import { Options, SearchField, SelectFilter } from "../../components/Controls.jsx";
 import { DataState, Footnote } from "../../components/Feedback.jsx";
 import { CardHeader, PageHeading, StatCard } from "../../components/Page.jsx";
@@ -7,14 +7,18 @@ import { orderStatusLabels } from "../../constants/labels.js";
 import { downloadCsv } from "../../utils/csv.js";
 import { localDateString } from "../../utils/date.js";
 import { formatMoney, matchesQuery, salesOrderNumber } from "../../utils/format.js";
+import { CustomersModal } from "./CustomersModal.jsx";
 import { InvoiceModal } from "./InvoiceModal.jsx";
 import { orderCsvColumns, orderCsvRows } from "./orderCsv.js";
 import { SalesOrderModal } from "./SalesOrderModal.jsx";
 import { SalesOrderTable } from "./SalesOrderTable.jsx";
+import { useCustomers } from "./useCustomers.js";
 
 export function OrdersPage({ products, salesOrders, business }) {
   const { data: orders, loading, error } = salesOrders;
   const [creating, setCreating] = useState(false);
+  const [managingCustomers, setManagingCustomers] = useState(false);
+  const customers = useCustomers();
   const [invoiceOrder, setInvoiceOrder] = useState(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -74,6 +78,9 @@ export function OrdersPage({ products, salesOrders, business }) {
           <button className="secondary-button" type="button" onClick={exportCsv} disabled={!filtered.length}>
             <Download size={15} /> Export CSV
           </button>
+          <button className="secondary-button" type="button" onClick={() => setManagingCustomers(true)}>
+            <Users size={15} /> Customers
+          </button>
         </div>
         <DataState
           loading={loading}
@@ -101,8 +108,14 @@ export function OrdersPage({ products, salesOrders, business }) {
       <Footnote>Orders do not reserve stock until fulfillment. Inventory is checked again when fulfilled.</Footnote>
 
       {creating && (
-        <SalesOrderModal products={saleProducts} onSubmit={salesOrders.create} onClose={() => setCreating(false)} />
+        <SalesOrderModal
+          products={saleProducts}
+          customers={customers.data}
+          onSubmit={salesOrders.create}
+          onClose={() => setCreating(false)}
+        />
       )}
+      {managingCustomers && <CustomersModal customers={customers} onClose={() => setManagingCustomers(false)} />}
       {invoiceOrder && <InvoiceModal order={invoiceOrder} business={business} onClose={() => setInvoiceOrder(null)} />}
     </section>
   );
