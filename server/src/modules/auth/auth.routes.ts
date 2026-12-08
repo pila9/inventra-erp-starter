@@ -9,6 +9,7 @@ import { route, valid } from "../../lib/route.js";
 import { clearSessionCookie, createSession, sessionTokenFromRequest, tokenHash } from "../../lib/session.js";
 import { isRecord, isValidPassword, passwordLength } from "../../lib/validation.js";
 import { currentUser, requireAuthentication } from "../../middleware/auth.js";
+import { assertNotDemoAccount } from "../users/users.demo.js";
 import { presentUser } from "../users/users.presenter.js";
 import { parseFirstAdmin } from "./auth.schema.js";
 import { createFirstAdmin, setupSecretMatches } from "./auth.service.js";
@@ -95,7 +96,8 @@ authRouter.post(
   "/password",
   requireAuthentication,
   route(async (request, response) => {
-    const { id } = currentUser(response);
+    const { id, email } = currentUser(response);
+    assertNotDemoAccount(email);
     const key = `password:${id}`;
     enforceRateLimit(response, key, "Too many password attempts. Try again later.");
 

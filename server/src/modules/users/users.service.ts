@@ -15,6 +15,11 @@ export async function assertAnotherActiveAdmin(excludedUserId: number, message: 
   if (otherAdmins === 0) throw new HttpError(409, message);
 }
 
+export async function findEmail(userId: number): Promise<string | undefined> {
+  const user = await prisma.userAccount.findUnique({ where: { id: userId }, select: { email: true } });
+  return user?.email;
+}
+
 export async function isActiveAdmin(userId: number): Promise<boolean> {
   const user = await prisma.userAccount.findUnique({ where: { id: userId }, select: { role: true, status: true } });
   return user?.role === "ADMIN" && user.status === "ACTIVE";

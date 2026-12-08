@@ -14,6 +14,9 @@ import { usersRouter } from "./modules/users/users.routes.js";
 
 export const app = express();
 
+// Vercel's proxy supplies the visitor's address. Without this, all visitors share one sign-in rate limit.
+if (config.isServerless) app.set("trust proxy", 1);
+
 app.use(cors());
 app.use(express.json({ limit: config.jsonBodyLimit }));
 

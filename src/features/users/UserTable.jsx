@@ -27,6 +27,7 @@ export function UserTable({ users, currentUserId, onEdit, onToggleStatus, onDele
                     <span>
                       <b>{user.fullName}</b>
                       <small>{user.email}</small>
+                      {user.isDemo && <small>Demo account · locked</small>}
                     </span>
                   </div>
                 </td>
@@ -49,11 +50,21 @@ export function UserTable({ users, currentUserId, onEdit, onToggleStatus, onDele
                   </span>
                 </td>
                 <td>
-                  <div className="user-actions">
-                    <button className="user-action-button" type="button" onClick={() => onEdit(user)}>
+                  <div className="user-actions" title={user.isDemo ? "Shared demo account, locked" : undefined}>
+                    <button
+                      className="user-action-button"
+                      type="button"
+                      onClick={() => onEdit(user)}
+                      disabled={user.isDemo}
+                    >
                       <Pencil size={14} /> Edit
                     </button>
-                    <button className="user-action-button" type="button" onClick={() => onToggleStatus(user)}>
+                    <button
+                      className="user-action-button"
+                      type="button"
+                      onClick={() => onToggleStatus(user)}
+                      disabled={user.isDemo}
+                    >
                       {user.status === "DISABLED" ? "Enable" : "Disable"}
                     </button>
                     <button
@@ -61,7 +72,7 @@ export function UserTable({ users, currentUserId, onEdit, onToggleStatus, onDele
                       type="button"
                       aria-label={`Remove ${user.fullName}`}
                       onClick={() => onDelete(user)}
-                      disabled={user.id === currentUserId}
+                      disabled={user.id === currentUserId || user.isDemo}
                     >
                       <Trash2 size={15} />
                     </button>
