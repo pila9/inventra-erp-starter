@@ -18,3 +18,90 @@
 .sales-item-row .remove-material { display: grid; width: 28px; height: 39px; place-items: center; border: 0; background: transparent; color: #9ca3ad; }
 .sales-item-row .material-availability { grid-column: 1 / -1; }
 .sales-order-modal .modal-form { max-height: calc(92vh - 74px); overflow: auto; }
+
+.invoice-modal {
+  width: min(640px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+.invoice-modal .modal-actions {
+  padding: 0 24px 20px;
+}
+
+.invoice {
+  padding: 20px 24px;
+  font-size: 13px;
+}
+
+.invoice header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.invoice h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.invoice p {
+  margin: 2px 0;
+}
+
+.invoice-meta {
+  text-align: right;
+}
+
+.invoice .invoice-customer {
+  display: grid;
+  margin: 18px 0;
+}
+
+.invoice table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.invoice th,
+.invoice td {
+  padding: 8px 4px;
+  border-bottom: 1px solid #e3e7e1;
+  text-align: right;
+}
+
+.invoice th:first-child,
+.invoice td:first-child {
+  text-align: left;
+}
+
+.invoice tfoot td {
+  font-weight: 700;
+}
+
+.invoice .invoice-notes {
+  margin-top: 14px;
+  white-space: pre-wrap;
+}
+
+@media print {
+  body:has(.invoice) #root,
+  body:has(.invoice) .invoice-modal .modal-header,
+  body:has(.invoice) .invoice-modal .modal-actions {
+    display: none;
+  }
+
+  body:has(.invoice) .modal-backdrop {
+    position: static;
+    padding: 0;
+    background: none;
+  }
+
+  body:has(.invoice) .invoice-modal {
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+    box-shadow: none;
+    animation: none;
+  }
+}

@@ -2,7 +2,7 @@ import { StatusBadge } from "../../components/Controls.jsx";
 import { orderStatusLabels } from "../../constants/labels.js";
 import { formatDate, formatMoney, salesOrderNumber } from "../../utils/format.js";
 
-export function SalesOrderTable({ orders, onProcess, onFulfill, onCancel }) {
+export function SalesOrderTable({ orders, onProcess, onFulfill, onCancel, onInvoice }) {
   return (
     <div className="production-table-wrap">
       <table className="production-table sales-order-table">
@@ -60,6 +60,11 @@ export function SalesOrderTable({ orders, onProcess, onFulfill, onCancel }) {
                     {isPending && (
                       <button className="cancel-order" type="button" onClick={() => onCancel(order.id)}>
                         Cancel
+                      </button>
+                    )}
+                    {order.status !== "CANCELLED" && (
+                      <button className="complete-order" type="button" onClick={() => onInvoice(order)}>
+                        Invoice
                       </button>
                     )}
                     {order.status === "FULFILLED" && (

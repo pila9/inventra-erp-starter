@@ -4,9 +4,10 @@ import { hashPassword } from "../../lib/password.js";
 import { prisma } from "../../lib/prisma.js";
 import { requireId, route, valid } from "../../lib/route.js";
 import { currentUser } from "../../middleware/auth.js";
+import { assertNotDemoAccount } from "./users.demo.js";
 import { presentUser, userDetails } from "./users.presenter.js";
 import { parseUserAccount } from "./users.schema.js";
-import { assertAnotherActiveAdmin, isActiveAdmin, permissionRows } from "./users.service.js";
+import { assertAnotherActiveAdmin, findEmail, isActiveAdmin, permissionRows } from "./users.service.js";
 
 export const usersRouter = Router();
 
@@ -43,6 +44,7 @@ usersRouter.patch(
   route(async (request, response) => {
     const id = requireId(request, "User");
     const input = valid(parseUserAccount(request.body));
+    assertNotDemoAccount(await findEmail(id));
     const isSelf = currentUser(response).id === id;
     if (isSelf && input.status !== "ACTIVE") {
       throw new HttpError(409, "You cannot disable the account you are currently using.");
@@ -79,6 +81,7 @@ usersRouter.delete(
     if (currentUser(response).id === id) {
       throw new HttpError(409, "You cannot remove the account you are currently using.");
     }
+    assertNotDemoAccount(await findEmail(id));
     if (await isActiveAdmin(id)) {
       await assertAnotherActiveAdmin(id, "The last active administrator cannot be removed.");
     }

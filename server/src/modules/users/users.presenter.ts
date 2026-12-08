@@ -1,4 +1,5 @@
 import { accessModules, roleDefaults, type AccessModule, type UserRole } from "../../constants/access.js";
+import { isDemoAccount } from "./users.demo.js";
 
 export const userDetails = { permissions: { orderBy: { module: "asc" as const } } };
 
@@ -30,6 +31,7 @@ export function presentUser(user: UserRecord) {
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
     permissions,
+    isDemo: isDemoAccount(user.email),
   };
 }
 

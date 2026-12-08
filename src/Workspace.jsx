@@ -118,7 +118,7 @@ export function Workspace({ user, onUserSaved, onLogout }) {
       />
     ),
     Production: () => <ProductionPage products={inventory.items} production={production} />,
-    Order: () => <OrdersPage products={inventory.items} salesOrders={salesOrders} />,
+    Order: () => <OrdersPage products={inventory.items} salesOrders={salesOrders} business={settings.data} />,
     Report: () => <ReportsPage salesReport={salesReport} />,
     "User Access": () => <UserAccessPage team={team} currentUserId={user.id} />,
     Support: () => <SupportPage support={support} />,

@@ -13,4 +13,12 @@ export const config = {
     return process.env.AUTH_SETUP_SECRET || "";
   },
   minSetupSecretLength: 32,
+  /**
+   * Shared accounts behind the sign-in screen's demo buttons (src/config/demoLogins.js).
+   * Visitors must not be able to break them. The same switch that hides the buttons unlocks them.
+   */
+  get demoAccountEmails(): string[] {
+    if (process.env.VITE_SHOW_DEMO_LOGINS === "false") return [];
+    return ["dara.vann@demo.example", "admin@inventra.local"];
+  },
 };

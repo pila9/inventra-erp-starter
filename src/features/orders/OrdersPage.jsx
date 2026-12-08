@@ -1,16 +1,21 @@
 import { useState } from "react";
-import { Check, ClipboardList, Plus, ShoppingCart } from "lucide-react";
+import { Check, ClipboardList, Download, Plus, ShoppingCart } from "lucide-react";
 import { Options, SearchField, SelectFilter } from "../../components/Controls.jsx";
 import { DataState, Footnote } from "../../components/Feedback.jsx";
 import { CardHeader, PageHeading, StatCard } from "../../components/Page.jsx";
 import { orderStatusLabels } from "../../constants/labels.js";
+import { downloadCsv } from "../../utils/csv.js";
+import { localDateString } from "../../utils/date.js";
 import { formatMoney, matchesQuery, salesOrderNumber } from "../../utils/format.js";
+import { InvoiceModal } from "./InvoiceModal.jsx";
+import { orderCsvColumns, orderCsvRows } from "./orderCsv.js";
 import { SalesOrderModal } from "./SalesOrderModal.jsx";
 import { SalesOrderTable } from "./SalesOrderTable.jsx";
 
-export function OrdersPage({ products, salesOrders }) {
+export function OrdersPage({ products, salesOrders, business }) {
   const { data: orders, loading, error } = salesOrders;
   const [creating, setCreating] = useState(false);
+  const [invoiceOrder, setInvoiceOrder] = useState(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const saleProducts = products.filter((product) => product.category === "Finished Good");
@@ -19,6 +24,8 @@ export function OrdersPage({ products, salesOrders }) {
       matchesQuery(query, order.customer, order.email || "", salesOrderNumber(order.id)) &&
       (statusFilter === "ALL" || order.status === statusFilter),
   );
+  const exportCsv = () =>
+    downloadCsv(`orders-${localDateString(new Date())}.csv`, orderCsvColumns, orderCsvRows(filtered));
   const pendingCount = orders.filter((order) => order.status === "OPEN" || order.status === "PROCESSING").length;
   const fulfilledRevenue = orders
     .filter((order) => order.status === "FULFILLED")
@@ -64,6 +71,9 @@ export function OrdersPage({ products, salesOrders }) {
             <option value="ALL">All statuses</option>
             <Options labels={orderStatusLabels} />
           </SelectFilter>
+          <button className="secondary-button" type="button" onClick={exportCsv} disabled={!filtered.length}>
+            <Download size={15} /> Export CSV
+          </button>
         </div>
         <DataState
           loading={loading}
@@ -84,6 +94,7 @@ export function OrdersPage({ products, salesOrders }) {
             onProcess={salesOrders.process}
             onFulfill={salesOrders.fulfill}
             onCancel={salesOrders.cancel}
+            onInvoice={setInvoiceOrder}
           />
         </DataState>
       </div>
@@ -92,6 +103,7 @@ export function OrdersPage({ products, salesOrders }) {
       {creating && (
         <SalesOrderModal products={saleProducts} onSubmit={salesOrders.create} onClose={() => setCreating(false)} />
       )}
+      {invoiceOrder && <InvoiceModal order={invoiceOrder} business={business} onClose={() => setInvoiceOrder(null)} />}
     </section>
   );
 }
