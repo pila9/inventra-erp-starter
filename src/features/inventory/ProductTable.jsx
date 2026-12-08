@@ -1,6 +1,8 @@
-import { Package, PackagePlus, Pencil, ShoppingCart, Trash2 } from "lucide-react";
+import { Package, PackagePlus, Palette, Pencil, ShoppingCart, Trash2 } from "lucide-react";
 import { formatMoney } from "../../utils/format.js";
+import { productLabel } from "../../utils/productName.js";
 import { stockStatus } from "../../utils/stock.js";
+import { productPhotoUrl } from "./productPhotoUrl.js";
 
 function RowAction({ icon: Icon, label, name, danger, disabled, onClick }) {
   return (
@@ -17,7 +19,7 @@ function RowAction({ icon: Icon, label, name, danger, disabled, onClick }) {
   );
 }
 
-export function ProductTable({ products, selectedIds, onToggle, onSell, onReceive, onEdit, onDelete }) {
+export function ProductTable({ products, selectedIds, onToggle, onSell, onReceive, onAddColor, onEdit, onDelete }) {
   const allSelected = products.length > 0 && products.every((product) => selectedIds.includes(product.id));
 
   return (
@@ -62,9 +64,18 @@ export function ProductTable({ products, selectedIds, onToggle, onSell, onReceiv
               <td>
                 <div className="product-cell">
                   <span className="product-image">
-                    <Package size={19} />
+                    {product.image ? (
+                      <img src={productPhotoUrl(product)} alt="" loading="lazy" />
+                    ) : (
+                      <Package size={19} />
+                    )}
                   </span>
-                  <b>{product.name}</b>
+                  <span>
+                    <b>{productLabel(product)}</b>
+                    {product.category === "Finished Good" && product.shopCategory && (
+                      <small className="in-shop">In shop · {product.shopCategory}</small>
+                    )}
+                  </span>
                 </div>
               </td>
               <td>{product.category}</td>
@@ -94,6 +105,14 @@ export function ProductTable({ products, selectedIds, onToggle, onSell, onReceiv
                     name={product.name}
                     onClick={() => onReceive(product)}
                   />
+                  {product.category === "Finished Good" && (
+                    <RowAction
+                      icon={Palette}
+                      label="Add color"
+                      name={product.name}
+                      onClick={() => onAddColor(product)}
+                    />
+                  )}
                   <RowAction icon={Pencil} label="Edit" name={product.name} onClick={() => onEdit(product)} />
                   <RowAction
                     icon={Trash2}

@@ -4,6 +4,7 @@ import { Modal, ModalActions } from "../../components/Modal.jsx";
 import { useForm } from "../../hooks/useForm.js";
 import { useSubmit } from "../../hooks/useSubmit.js";
 import { formatMoney } from "../../utils/format.js";
+import { productLabel } from "../../utils/productName.js";
 
 const maxItems = 50;
 const blankItem = { productId: "", quantity: "1" };
@@ -91,7 +92,7 @@ export function SalesOrderModal({ products, customers, onSubmit, onClose }) {
                   <option value="">Select a product</option>
                   {availableFor(index).map((option) => (
                     <option key={option.id} value={option.id}>
-                      {option.name} · {formatMoney(option.unitPrice)}
+                      {productLabel(option)} · {formatMoney(option.unitPrice)}
                     </option>
                   ))}
                 </select>

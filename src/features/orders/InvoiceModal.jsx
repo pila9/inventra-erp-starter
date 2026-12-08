@@ -26,6 +26,7 @@ export function InvoiceModal({ order, business, onClose }) {
             <b>{salesOrderNumber(order.id)}</b>
             <p>{formatDate(order.createdAt)}</p>
             <p>{orderStatusLabels[order.status]}</p>
+            {order.paidAt && <p>Paid {formatDate(order.paidAt)}</p>}
           </div>
         </header>
         <p className="invoice-customer">

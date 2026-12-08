@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Download, Package, Plus, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Images, Package, Plus, Trash2, X } from "lucide-react";
 import { SearchField, SelectFilter } from "../../components/Controls.jsx";
 import { EmptyState, ErrorState, Footnote, LoadingState } from "../../components/Feedback.jsx";
 import { PageHeading } from "../../components/Page.jsx";
@@ -7,6 +7,7 @@ import { downloadCsv } from "../../utils/csv.js";
 import { localDateString } from "../../utils/date.js";
 import { ProductFormModal } from "./ProductFormModal.jsx";
 import { ProductTable } from "./ProductTable.jsx";
+import { SlidesModal } from "./SlidesModal.jsx";
 import { StockMovementModal } from "./StockMovementModal.jsx";
 import { pageSizes } from "./useInventory.js";
 
@@ -24,7 +25,7 @@ export function InventoryPage({ inventory, defaultThreshold }) {
   const { items, filters, setFilter, filtered, page, setPage, pageCount, pageItems, selectedIds, loading, error } =
     inventory;
   const { pageSize } = inventory;
-  // null = no dialog, otherwise { type: "add" | "edit" | "sale" | "receipt", product }
+  // null = no dialog, otherwise { type: "add" | "color" | "edit" | "sale" | "receipt" | "slides", product }
   const [dialog, setDialog] = useState(null);
   const open = (type) => (product) => setDialog({ type, product });
   const close = () => setDialog(null);
@@ -76,6 +77,9 @@ export function InventoryPage({ inventory, defaultThreshold }) {
         <button className="secondary-button" type="button" onClick={exportCsv} disabled={!filtered.length}>
           <Download size={15} /> Export CSV
         </button>
+        <button className="secondary-button" type="button" onClick={() => setDialog({ type: "slides" })}>
+          <Images size={15} /> Shop slides
+        </button>
         <button className="primary-button" type="button" onClick={() => setDialog({ type: "add" })}>
           <Plus size={18} /> Add Product
         </button>
@@ -94,6 +98,7 @@ export function InventoryPage({ inventory, defaultThreshold }) {
             onToggle={inventory.toggleSelected}
             onSell={open("sale")}
             onReceive={open("receipt")}
+            onAddColor={open("color")}
             onEdit={open("edit")}
             onDelete={inventory.deleteProduct}
           />
@@ -150,12 +155,17 @@ export function InventoryPage({ inventory, defaultThreshold }) {
       </div>
       <Footnote>Inventory changes are saved to your database.</Footnote>
 
-      {(dialog?.type === "add" || dialog?.type === "edit") && (
+      {dialog?.type === "slides" && <SlidesModal onClose={close} />}
+      {["add", "color", "edit"].includes(dialog?.type) && (
         <ProductFormModal
-          product={dialog.product}
+          product={dialog.type === "edit" ? dialog.product : undefined}
+          copyOf={dialog.type === "color" ? dialog.product : undefined}
+          products={items}
           defaultThreshold={defaultThreshold}
           onSubmit={
-            dialog.product ? (input) => inventory.updateProduct(dialog.product.id, input) : inventory.addProduct
+            dialog.type === "edit"
+              ? (input, photo) => inventory.updateProduct(dialog.product.id, input, photo)
+              : inventory.addProduct
           }
           onClose={close}
         />

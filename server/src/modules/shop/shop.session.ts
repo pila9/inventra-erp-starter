@@ -1,0 +1,51 @@
+import { randomBytes } from "node:crypto";
+import type { Request, Response } from "express";
+import { config } from "../../config.js";
+import { HttpError } from "../../lib/httpError.js";
+import { prisma } from "../../lib/prisma.js";
+import { tokenHash } from "../../lib/session.js";
+
+// A different cookie and table from staff sessions: neither works as the other.
+const cookieName = "inventra_shop";
+const lifetimeMs = 30 * 24 * 60 * 60 * 1000;
+
+const tokenFrom = (request: Request) =>
+  new RegExp(`(?:^|;\\s*)${cookieName}=([A-Za-z0-9_-]+)`).exec(request.headers.cookie || "")?.[1];
+
+function writeCookie(response: Response, token: string, maxAgeSeconds: number) {
+  const secure = config.isProduction ? "; Secure" : "";
+  response.setHeader(
+    "Set-Cookie",
+    `${cookieName}=${token}; Path=/api/shop; HttpOnly; SameSite=Strict; Max-Age=${maxAgeSeconds}${secure}`,
+  );
+}
+
+export async function startShopSession(customerId: number, response: Response) {
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(Date.now() + lifetimeMs);
+  await prisma.shopSession.create({ data: { tokenHash: tokenHash(token), customerId, expiresAt } });
+  writeCookie(response, token, lifetimeMs / 1000);
+}
+
+export async function endShopSession(request: Request, response: Response) {
+  const token = tokenFrom(request);
+  if (token) await prisma.shopSession.deleteMany({ where: { tokenHash: tokenHash(token) } });
+  writeCookie(response, "", 0);
+}
+
+/** The signed-in shop customer, or null. */
+export async function findShopCustomer(request: Request) {
+  const token = tokenFrom(request);
+  if (!token) return null;
+  const session = await prisma.shopSession.findUnique({
+    where: { tokenHash: tokenHash(token) },
+    include: { customer: true },
+  });
+  return session && session.expiresAt > new Date() ? session.customer : null;
+}
+
+export async function requireShopCustomer(request: Request) {
+  const customer = await findShopCustomer(request);
+  if (!customer) throw new HttpError(401, "Sign in to continue.");
+  return customer;
+}

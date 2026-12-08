@@ -19,4 +19,10 @@ export const supportCategoryLabels = {
   TECHNICAL: "Technical",
 };
 
+/** Keep in sync with `shopSections` on the server. */
+export const shopSections = ["Dresses", "Clothing", "Shoes", "Skincare", "Accessories"];
+
 export const productCategories = ["Finished Good", "Raw Material", "Work in Progress"];
+
+/** Keep in sync with `slideLabels` on the server. */
+export const slideLabels = ["Promotion", "Discount", "New arrival", "Coming soon"];

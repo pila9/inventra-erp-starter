@@ -1,0 +1,144 @@
+import { Router, type Request, type Response } from "express";
+import { HttpError } from "../../lib/httpError.js";
+import { sendImage } from "../../lib/image.js";
+import { prisma } from "../../lib/prisma.js";
+import { enforceRateLimit } from "../../lib/rateLimit.js";
+import { requireId, route, valid } from "../../lib/route.js";
+import { isRecord } from "../../lib/validation.js";
+import { createOrder } from "../orders/orders.service.js";
+import { shopKhqr } from "../settings/khqr.service.js";
+import { listSlides } from "../slides/slides.service.js";
+import { parseSupportTicket } from "../support/support.schema.js";
+import { shopAccountRouter } from "./shop.account.routes.js";
+import { parseShopOrder } from "./shop.schema.js";
+import { requireShopCustomer } from "./shop.session.js";
+
+/**
+ * The customer website's API. Everything here is PUBLIC: return only what any visitor may see,
+ * never stock counts, other customers or internal records.
+ */
+export const shopRouter = Router();
+shopRouter.use("/account", shopAccountRouter);
+
+const orderNumber = (id: number) => `SO-${String(id).padStart(5, "0")}`;
+
+function limit(request: Request, response: Response, action: string) {
+  enforceRateLimit(response, `shop-${action}:${request.ip || "unknown"}`, "Too many requests. Try again later.");
+}
+
+shopRouter.get(
+  "/",
+  route(async (_request, response) => {
+    const [settings, khqr, slides, products] = await Promise.all([
+      prisma.appSettings.findUnique({ where: { id: 1 } }),
+      shopKhqr(),
+      listSlides((id) => `/api/shop/slides/${id}`, { active: true }, 8),
+      prisma.product.findMany({
+        where: { category: "Finished Good", shopCategory: { not: "" } },
+        select: {
+          id: true,
+          name: true,
+          sku: true,
+          unitPrice: true,
+          stock: true,
+          shopCategory: true,
+          size: true,
+          color: true,
+          description: true,
+          image: { select: { updatedAt: true } },
+        },
+        orderBy: { name: "asc" },
+      }),
+    ]);
+    response.json({
+      slides,
+      khqr: khqr && { name: khqr.name, imageUrl: `/api/shop/khqr?v=${khqr.updatedAt.getTime()}` },
+      business: {
+        name: settings?.businessName || "My business",
+        email: settings?.contactEmail || "",
+        phone: settings?.phone || "",
+        address: settings?.address || "",
+      },
+      products: products.map(({ stock, image, ...product }) => ({
+        ...product,
+        available: stock > 0,
+        // The version changes with the photo, so browsers can cache it for a long time.
+        imageUrl: image ? `/api/shop/images/${product.id}?v=${image.updatedAt.getTime()}` : null,
+      })),
+    });
+  }),
+);
+
+shopRouter.get(
+  "/images/:id",
+  route(async (request, response) => {
+    const productId = requireId(request, "Product");
+    const image = await prisma.productImage.findUnique({ where: { productId } });
+    if (!image) throw new HttpError(404, "Photo not found.");
+    sendImage(response, image.data, "public, max-age=31536000, immutable");
+  }),
+);
+
+shopRouter.get(
+  "/slides/:id",
+  route(async (request, response) => {
+    const id = requireId(request, "Slide");
+    // Hidden slides may announce things that are not public yet.
+    const slide = await prisma.shopSlide.findFirst({ where: { id, active: true } });
+    if (!slide) throw new HttpError(404, "Picture not found.");
+    // Not cached for long, so hiding a slide takes effect.
+    sendImage(response, slide.image, "public, max-age=3600");
+  }),
+);
+
+shopRouter.get(
+  "/khqr",
+  route(async (_request, response) => {
+    const khqr = await shopKhqr();
+    if (!khqr) throw new HttpError(404, "KHQR payment is not available.");
+    // Never cached: customers must not pay to a replaced code.
+    sendImage(response, khqr.image, "no-store");
+  }),
+);
+
+shopRouter.post(
+  "/orders",
+  route(async (request, response) => {
+    limit(request, response, "order");
+    const account = await requireShopCustomer(request);
+    const body = isRecord(request.body) ? request.body : {};
+    // Name and email come from the account, not from the browser.
+    const input = valid(parseShopOrder({ ...body, customer: account.name, email: account.email }));
+    if (body.payment === "KHQR" && !(await shopKhqr())) {
+      throw new HttpError(400, "KHQR payment is not available. Choose another way to pay.");
+    }
+    try {
+      const order = await createOrder({ ...input, shopCustomerId: account.id });
+      // Remember the delivery details for next time.
+      await prisma.shopCustomer.update({
+        where: { id: account.id },
+        data: { phone: String(body.phone).trim(), address: String(body.address).trim() },
+      });
+      response.status(201).json({ orderNumber: orderNumber(order.id), totalAmount: order.totalAmount });
+    } catch (error) {
+      // The staff message includes the stock count.
+      if (error instanceof HttpError && error.status === 409) {
+        throw new HttpError(409, "We do not have enough stock for that quantity. Try ordering fewer.");
+      }
+      throw error;
+    }
+  }),
+);
+
+shopRouter.post(
+  "/messages",
+  route(async (request, response) => {
+    limit(request, response, "message");
+    const { name, email, subject, message } = isRecord(request.body) ? request.body : {};
+    const data = valid(
+      parseSupportTicket({ requester: name, email, subject, category: "GENERAL", description: message }),
+    );
+    await prisma.supportTicket.create({ data });
+    response.status(201).json({ received: true });
+  }),
+);

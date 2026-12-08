@@ -65,8 +65,19 @@ export function useInventory({ notify, confirm }) {
     setItems(await productsApi.list());
   }
 
-  async function addProduct(input) {
-    const product = await productsApi.create(input);
+  /** Uploads a chosen photo. The product is already saved, so a failure is reported, not thrown. */
+  async function withPhoto(product, photo) {
+    if (!photo) return product;
+    try {
+      return await productsApi.setImage(product.id, photo);
+    } catch (error) {
+      notify(`${product.name} saved, but not its photo: ${error.message}`, "error");
+      return product;
+    }
+  }
+
+  async function addProduct(input, photo) {
+    const product = await withPhoto(await productsApi.create(input), photo);
     setItems((current) => [product, ...current]);
     setPage(1);
     notify("Product added to inventory");
@@ -84,8 +95,8 @@ export function useInventory({ notify, confirm }) {
     notify(`Received ${quantity} × ${product.name}`);
   }
 
-  async function updateProduct(id, input) {
-    const updated = await productsApi.update(id, input);
+  async function updateProduct(id, input, photo) {
+    const updated = await withPhoto(await productsApi.update(id, input), photo);
     setItems((current) => replaceById(current, updated));
     notify(`${updated.name} saved`);
   }

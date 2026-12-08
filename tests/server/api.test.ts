@@ -137,3 +137,150 @@ test("customers can be saved, edited and removed", async () => {
   assert.equal((await call("DELETE", path)).status, 204);
   assert.equal((await call("DELETE", path)).status, 404);
 });
+
+test("the shop hides stock, needs an account to order and shows orders only to their owner", async () => {
+  const adminCookie = cookie;
+  const chair = {
+    name: "Rose dress",
+    sku: "SHOP1",
+    category: "Finished Good",
+    unitPrice: 12.5,
+    stock: 3,
+    shopCategory: "Dresses",
+    color: " Rose ",
+    size: "S",
+  };
+  const product = await call("POST", "/products", chair);
+  const path = `/products/${product.body.id}/image`;
+  assert.equal((await call("PUT", path, { data: "data:text/html;base64,aGk=" })).status, 400);
+  const photo = `data:image/png;base64,${"A".repeat(60_000)}`;
+  assert.ok((await call("PUT", path, { data: photo })).body.image, "photos larger than the usual body limit");
+
+  cookie = "";
+  const catalog = await call("GET", "/shop");
+  assert.equal(catalog.status, 200);
+  const listed = catalog.body.products.find((item: { sku: string }) => item.sku === "SHOP1");
+  const { imageUrl, ...details } = listed;
+  assert.match(imageUrl, /^\/api\/shop\/images\/\d+\?v=\d+$/);
+  assert.deepEqual(details, {
+    id: product.body.id,
+    name: "Rose dress",
+    sku: "SHOP1",
+    unitPrice: 12.5,
+    shopCategory: "Dresses",
+    size: "S",
+    color: "Rose",
+    description: "",
+    available: true,
+  });
+  const image = await fetch(baseUrl.replace("/api", "") + imageUrl);
+  assert.equal(image.headers.get("content-type"), "image/png");
+
+  const delivery = { phone: "012 345 678", address: "Street 1", payment: "Cash on delivery" };
+  const order = { ...delivery, customer: "Visitor", items: [{ productId: product.body.id, quantity: 2 }] };
+  assert.equal((await call("POST", "/shop/orders", order)).status, 401, "ordering needs a customer account");
+
+  const shopper = { name: "Visitor", email: "V@example.com", password: "shopper-password" };
+  assert.equal((await call("POST", "/shop/account/register", { ...shopper, password: "short" })).status, 400);
+  assert.equal((await call("POST", "/shop/account/register", shopper)).status, 201);
+  assert.equal((await call("POST", "/shop/account/register", shopper)).status, 409);
+  assert.equal((await call("GET", "/orders")).status, 401, "a customer is not staff");
+
+  const tooMany = { ...order, items: [{ productId: product.body.id, quantity: 50 }] };
+  const refused = await call("POST", "/shop/orders", tooMany);
+  assert.equal(refused.status, 409);
+  assert.doesNotMatch(refused.body.error, /\d/);
+
+  const placed = await call("POST", "/shop/orders", { ...order, customer: "Someone else", email: "x@example.com" });
+  assert.equal(placed.status, 201);
+  assert.equal(placed.body.totalAmount, 25);
+  const mine = await call("GET", "/shop/account/orders");
+  assert.deepEqual(
+    mine.body.map((item: { orderNumber: string }) => item.orderNumber),
+    [placed.body.orderNumber],
+  );
+  assert.equal((await call("GET", "/shop/account")).body.customer.phone, "012 345 678");
+  assert.equal(mine.body[0].items[0].productName, "Rose dress (Rose, S)");
+
+  // Another customer sees none of it.
+  await call("POST", "/shop/account/register", { ...shopper, email: "other@example.com" });
+  assert.deepEqual((await call("GET", "/shop/account/orders")).body, []);
+  await call("POST", "/shop/account/logout");
+  assert.equal((await call("GET", "/shop/account/orders")).status, 401);
+  assert.equal((await call("POST", "/shop/account/login", { ...shopper, password: "wrong-password" })).status, 400);
+  assert.equal((await call("POST", "/shop/account/login", shopper)).status, 200);
+  assert.equal((await call("GET", "/shop/account/orders")).body.length, 1);
+
+  const message = { name: "Visitor", email: "v@example.com", subject: "Hello", message: "A question" };
+  assert.equal((await call("POST", "/shop/messages", message)).status, 201);
+  assert.equal((await call("GET", "/orders")).status, 401, "the shop gives no access to staff data");
+  cookie = adminCookie;
+});
+
+test("promotion slides show in the shop only while switched on", async () => {
+  await call("POST", "/auth/login", { email: "admin@example.com", password: "test-only-password" });
+  const slide = { label: "Discount", title: "20% off dresses", section: "Dresses", active: true };
+  assert.equal((await call("POST", "/products/slides", slide)).status, 400, "a picture is required");
+  const created = await call("POST", "/products/slides", { ...slide, image: "data:image/png;base64,iVBORw0KGgo=" });
+  assert.equal(created.status, 201);
+  const { id } = created.body[0];
+  const picture = () => fetch(`${baseUrl}/shop/slides/${id}`);
+
+  assert.equal((await call("GET", "/shop")).body.slides[0].title, "20% off dresses");
+  assert.equal((await picture()).headers.get("content-type"), "image/png");
+
+  // An edit without a picture keeps the old one.
+  assert.equal((await call("PATCH", `/products/slides/${id}`, { ...slide, active: false })).status, 200);
+  assert.deepEqual((await call("GET", "/shop")).body.slides, []);
+  assert.equal((await picture()).status, 404);
+
+  assert.deepEqual((await call("DELETE", `/products/slides/${id}`)).body, []);
+});
+
+test("customers can pay by KHQR only while a code is set up and safe to offer", async () => {
+  const { config } = await import("../../server/src/config.js");
+  await call("POST", "/auth/login", { email: "admin@example.com", password: "test-only-password" });
+  const adminCookie = cookie;
+  const dress = { name: "Q", sku: "KHQR1", category: "Finished Good", unitPrice: 5, stock: 9, shopCategory: "Dresses" };
+  const product = await call("POST", "/products", dress);
+  const code = { name: "My Shop", image: "data:image/png;base64,iVBORw0KGgo=" };
+  const order = {
+    phone: "012 345 678",
+    address: "Street 1",
+    payment: "KHQR",
+    items: [{ productId: product.body.id, quantity: 1 }],
+  };
+
+  cookie = "";
+  assert.equal((await call("PUT", "/settings/khqr", code)).status, 401, "only staff can set the code");
+  const shopper = { name: "Payer", email: "payer@example.com", password: "shopper-password" };
+  await call("POST", "/shop/account/register", shopper);
+  const shopperCookie = cookie;
+  assert.equal((await call("POST", "/shop/orders", order)).status, 400, "no code uploaded yet");
+
+  cookie = adminCookie;
+  assert.equal((await call("PUT", "/settings/khqr", code)).status, 200);
+  assert.equal((await call("GET", "/shop")).body.khqr.name, "My Shop");
+
+  cookie = shopperCookie;
+  assert.equal((await call("POST", "/shop/orders", order)).status, 201);
+  const [placed] = (await call("GET", "/shop/account/orders")).body;
+  assert.deepEqual([placed.payByKhqr, placed.paid], [true, false]);
+  assert.equal((await call("POST", `/orders/${placed.id}/pay`)).status, 401, "customers cannot mark orders paid");
+
+  cookie = adminCookie;
+  assert.ok((await call("POST", `/orders/${placed.id}/pay`)).body.paidAt);
+  cookie = shopperCookie;
+  assert.equal((await call("GET", "/shop/account/orders")).body[0].paid, true);
+  cookie = adminCookie;
+  assert.equal((await call("POST", `/orders/${placed.id}/unpay`)).body.paidAt, null);
+  await call("POST", `/orders/${placed.id}/cancel`);
+  assert.equal((await call("POST", `/orders/${placed.id}/pay`)).status, 409);
+  cookie = shopperCookie;
+
+  // A deployed demo site offers no payment code.
+  config.isServerless = true;
+  assert.equal((await call("GET", "/shop")).body.khqr, null);
+  assert.equal((await call("POST", "/shop/orders", order)).status, 400);
+  config.isServerless = false;
+});

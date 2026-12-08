@@ -3,15 +3,15 @@ import { HttpError } from "../../lib/httpError.js";
 import { prisma } from "../../lib/prisma.js";
 import { requireId, route, valid } from "../../lib/route.js";
 import { isPositiveInteger, isQuantity, isRecord } from "../../lib/validation.js";
-import { parseProduct } from "./products.schema.js";
-import { receiveStock } from "./products.service.js";
+import { parseProduct, parseProductImage } from "./products.schema.js";
+import { productDetails, receiveStock } from "./products.service.js";
 
 export const productsRouter = Router();
 
 productsRouter.get(
   "/",
   route(async (_request, response) => {
-    response.json(await prisma.product.findMany({ orderBy: { createdAt: "desc" } }));
+    response.json(await prisma.product.findMany({ include: productDetails, orderBy: { createdAt: "desc" } }));
   }),
 );
 
@@ -19,7 +19,7 @@ productsRouter.post(
   "/",
   route(async (request, response) => {
     const data = valid(parseProduct(request.body));
-    response.status(201).json(await prisma.product.create({ data }));
+    response.status(201).json(await prisma.product.create({ data, include: productDetails }));
   }),
 );
 
@@ -35,7 +35,7 @@ productsRouter.patch(
       ...(body.stock === undefined ? {} : { stock }),
       ...(body.incoming === undefined ? {} : { incoming }),
     };
-    response.json(await prisma.product.update({ where: { id }, data }));
+    response.json(await prisma.product.update({ where: { id }, data, include: productDetails }));
   }),
 );
 
@@ -57,7 +57,7 @@ productsRouter.post(
         ? new HttpError(409, "Sale quantity exceeds available stock.")
         : new HttpError(404, "Product not found.");
     }
-    response.json(await prisma.product.findUniqueOrThrow({ where: { id } }));
+    response.json(await prisma.product.findUniqueOrThrow({ where: { id }, include: productDetails }));
   }),
 );
 
@@ -68,6 +68,26 @@ productsRouter.post(
     const quantity = isRecord(request.body) ? request.body.quantity : undefined;
     if (!isQuantity(quantity)) throw new HttpError(400, "Received quantity must be a positive whole number.");
     response.json(await receiveStock(id, quantity));
+  }),
+);
+
+productsRouter.put(
+  "/:id/image",
+  route(async (request, response) => {
+    const productId = requireId(request, "Product");
+    const { data } = valid(parseProductImage(request.body));
+    await prisma.product.findUniqueOrThrow({ where: { id: productId }, select: { id: true } });
+    await prisma.productImage.upsert({ where: { productId }, create: { productId, data }, update: { data } });
+    response.json(await prisma.product.findUniqueOrThrow({ where: { id: productId }, include: productDetails }));
+  }),
+);
+
+productsRouter.delete(
+  "/:id/image",
+  route(async (request, response) => {
+    const productId = requireId(request, "Product");
+    await prisma.productImage.deleteMany({ where: { productId } });
+    response.json(await prisma.product.findUniqueOrThrow({ where: { id: productId }, include: productDetails }));
   }),
 );
 
