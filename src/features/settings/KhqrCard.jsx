@@ -23,6 +23,7 @@ export function KhqrCard() {
   const khqr = saved.data?.khqr;
   const shownName = name ?? khqr?.name ?? "";
   const preview = picture || khqr?.image;
+  const canChange = Boolean(saved.data?.canChange);
 
   function reset(data) {
     setData(data);
@@ -68,13 +69,26 @@ export function KhqrCard() {
       <div className="settings-form">
         <label>
           Account name (as your bank shows it)
-          <input required maxLength="80" value={shownName} onChange={(event) => setName(event.target.value)} />
+          <input
+            required
+            disabled={!canChange}
+            maxLength="80"
+            value={shownName}
+            onChange={(event) => setName(event.target.value)}
+          />
         </label>
         <label>
           KHQR picture
-          <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={choose} />
+          <input
+            ref={fileInput}
+            disabled={!canChange}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={choose}
+          />
         </label>
         {preview && <img className="khqr-preview" src={preview} alt="KHQR code preview" />}
+        {saved.data && !canChange && <p className="form-hint">Only an admin can change this code.</p>}
         {saved.data?.demo && (
           <p className="form-hint">
             Demo logins are on, so any visitor can replace this code. The shop tells customers not to send real money.
@@ -84,11 +98,11 @@ export function KhqrCard() {
       <FormError message={error || saved.error} className="settings-error" />
       <div className="settings-actions">
         {khqr && (
-          <button className="secondary-button" type="button" onClick={remove}>
+          <button className="secondary-button" type="button" onClick={remove} disabled={!canChange}>
             {confirmingRemove ? "Click again to remove" : "Remove QR"}
           </button>
         )}
-        <button className="primary-button" type="submit" disabled={saving}>
+        <button className="primary-button" type="submit" disabled={saving || !canChange}>
           {saving ? "Saving…" : "Save KHQR"}
         </button>
       </div>

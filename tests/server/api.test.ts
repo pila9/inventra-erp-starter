@@ -241,6 +241,14 @@ test("customers can pay by KHQR only while a code is set up and safe to offer", 
   const { config } = await import("../../server/src/config.js");
   await call("POST", "/auth/login", { email: "admin@example.com", password: "test-only-password" });
   const adminCookie = cookie;
+  const manager = { fullName: "Boss", email: "boss@example.com", password: "test-only-password", role: "MANAGER" };
+  assert.equal((await call("POST", "/users", manager)).status, 201);
+  await call("POST", "/auth/login", manager);
+  const swap = { name: "Other", image: "data:image/png;base64,iVBORw0KGgo=" };
+  assert.equal((await call("GET", "/settings/khqr")).body.canChange, false);
+  assert.equal((await call("PUT", "/settings/khqr", swap)).status, 403, "only an admin sets the code");
+  assert.equal((await call("DELETE", "/settings/khqr")).status, 403);
+  cookie = adminCookie;
   const dress = { name: "Q", sku: "KHQR1", category: "Finished Good", unitPrice: 5, stock: 9, shopCategory: "Dresses" };
   const product = await call("POST", "/products", dress);
   const code = { name: "My Shop", image: "data:image/png;base64,iVBORw0KGgo=" };
