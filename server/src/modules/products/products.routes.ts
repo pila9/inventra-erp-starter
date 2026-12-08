@@ -2,8 +2,9 @@ import { Router } from "express";
 import { HttpError } from "../../lib/httpError.js";
 import { prisma } from "../../lib/prisma.js";
 import { requireId, route, valid } from "../../lib/route.js";
-import { isPositiveInteger, isRecord } from "../../lib/validation.js";
+import { isPositiveInteger, isQuantity, isRecord } from "../../lib/validation.js";
 import { parseProduct } from "./products.schema.js";
+import { receiveStock } from "./products.service.js";
 
 export const productsRouter = Router();
 
@@ -26,7 +27,14 @@ productsRouter.patch(
   "/:id",
   route(async (request, response) => {
     const id = requireId(request, "Product");
-    const data = valid(parseProduct(request.body));
+    const { stock, incoming, ...details } = valid(parseProduct(request.body));
+    // Quantities are only overwritten when sent, so editing a name cannot undo a recent stock movement.
+    const body = request.body as Record<string, unknown>;
+    const data = {
+      ...details,
+      ...(body.stock === undefined ? {} : { stock }),
+      ...(body.incoming === undefined ? {} : { incoming }),
+    };
     response.json(await prisma.product.update({ where: { id }, data }));
   }),
 );
@@ -50,6 +58,16 @@ productsRouter.post(
         : new HttpError(404, "Product not found.");
     }
     response.json(await prisma.product.findUniqueOrThrow({ where: { id } }));
+  }),
+);
+
+productsRouter.post(
+  "/:id/receipts",
+  route(async (request, response) => {
+    const id = requireId(request, "Product");
+    const quantity = isRecord(request.body) ? request.body.quantity : undefined;
+    if (!isQuantity(quantity)) throw new HttpError(400, "Received quantity must be a positive whole number.");
+    response.json(await receiveStock(id, quantity));
   }),
 );
 

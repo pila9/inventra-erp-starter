@@ -4,19 +4,20 @@ import { useResource } from "../../hooks/useResource.js";
 import { replaceById } from "../../utils/collections.js";
 import { stockStatus } from "../../utils/stock.js";
 
-export const pageSize = 10;
+export const pageSizes = [10, 25, 50];
 const noProducts = [];
 
 /**
  * Product data, list filters and product actions. Lives in `Workspace` so filters and
  * selection survive switching screens, and so other modules can read and refresh products.
  */
-export function useInventory(notify) {
+export function useInventory({ notify, confirm }) {
   const products = useResource(productsApi.list, { initial: noProducts });
   const { data: items, setData: setItems, load } = products;
   const [filters, setFilters] = useState({ query: "", category: "All categories", stock: "All stock" });
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState([]);
+  const [pageSize, setPageSizeValue] = useState(pageSizes[0]);
 
   const categories = useMemo(() => [...new Set(items.map((product) => product.category))].sort(), [items]);
   const filtered = useMemo(
@@ -45,6 +46,11 @@ export function useInventory(notify) {
     setPage(1);
   }
 
+  function setPageSize(size) {
+    setPageSizeValue(size);
+    setPage(1);
+  }
+
   /** Clearing the search keeps the current page. */
   const clearQuery = () => setFilters((current) => ({ ...current, query: "" }));
 
@@ -66,37 +72,59 @@ export function useInventory(notify) {
     notify("Product added to inventory");
   }
 
-  async function recordSale(productId, quantity) {
-    const updated = await productsApi.recordSale(productId, quantity);
+  async function recordSale(product, quantity) {
+    const updated = await productsApi.recordSale(product.id, quantity);
     setItems((current) => replaceById(current, updated));
-    notify("Sale recorded");
+    notify(`Sold ${quantity} × ${product.name}`);
+  }
+
+  async function receive(product, quantity) {
+    const updated = await productsApi.receive(product.id, quantity);
+    setItems((current) => replaceById(current, updated));
+    notify(`Received ${quantity} × ${product.name}`);
+  }
+
+  async function updateProduct(id, input) {
+    const updated = await productsApi.update(id, input);
+    setItems((current) => replaceById(current, updated));
+    notify(`${updated.name} saved`);
   }
 
   async function deleteProduct(product) {
-    if (!window.confirm(`Delete ${product.name} from inventory?`)) return;
+    const accepted = await confirm({
+      title: "Delete product?",
+      message: `${product.name} will be removed from inventory. This cannot be undone.`,
+      confirmLabel: "Delete product",
+    });
+    if (!accepted) return;
     try {
       await productsApi.remove(product.id);
       setItems((current) => current.filter((item) => item.id !== product.id));
       toggleSelected([product.id], false);
       notify("Product deleted");
     } catch (error) {
-      notify(`Could not delete product: ${error.message}`);
+      notify(`Could not delete product: ${error.message}`, "error");
     }
   }
 
   async function deleteSelected() {
-    if (!window.confirm(`Delete ${selectedIds.length} selected products?`)) return;
+    const accepted = await confirm({
+      title: `Delete ${selectedIds.length} selected products?`,
+      message: "This cannot be undone.",
+      confirmLabel: "Delete products",
+    });
+    if (!accepted) return;
     const results = await Promise.allSettled(selectedIds.map((id) => productsApi.remove(id)));
     const deleted = selectedIds.filter((_, index) => results[index].status === "fulfilled");
     const failed = results.length - deleted.length;
     setItems((current) => current.filter((product) => !deleted.includes(product.id)));
     setSelectedIds([]);
-    notify(
-      failed
-        ? `${deleted.length} deleted; ${failed} could not be deleted. Refreshing inventory.`
-        : `${deleted.length} products deleted`,
-    );
-    if (failed) await load();
+    if (failed) {
+      notify(`${deleted.length} deleted; ${failed} are used by orders and could not be deleted.`, "error");
+      await load();
+    } else {
+      notify(`${deleted.length} products deleted`);
+    }
   }
 
   return {
@@ -111,11 +139,15 @@ export function useInventory(notify) {
     setPage,
     pageCount,
     pageItems,
+    pageSize,
+    setPageSize,
     selectedIds,
     toggleSelected,
     refresh,
     addProduct,
     recordSale,
+    receive,
+    updateProduct,
     deleteProduct,
     deleteSelected,
   };

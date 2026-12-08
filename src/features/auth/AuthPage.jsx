@@ -10,7 +10,7 @@ function heading(mode) {
   return ["Welcome back", "Sign in to continue to your workspace."];
 }
 
-export function AuthPage({ mode, setupAvailable, startupError, onSubmit, onRetry }) {
+export function AuthPage({ mode, notice, setupAvailable, startupError, onSubmit, onRetry }) {
   const { form, setForm, bind } = useForm({
     fullName: "",
     email: "",
@@ -125,6 +125,11 @@ export function AuthPage({ mode, setupAvailable, startupError, onSubmit, onRetry
         </span>
         <h1>{title}</h1>
         <p className="auth-intro">{intro}</p>
+        {notice && (
+          <p className="form-error" role="status">
+            {notice}
+          </p>
+        )}
         {renderBody()}
         {!isSetup && !isChecking && !startupError && (
           <p className="auth-footnote">Contact your workspace administrator if you need help accessing your account.</p>

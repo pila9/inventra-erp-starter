@@ -1,4 +1,9 @@
-const escapeCell = (value) => `"${String(value ?? "").replaceAll('"', '""')}"`;
+function escapeCell(value) {
+  let text = String(value ?? "");
+  // Spreadsheets run text starting with these characters as a formula, so defuse it.
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return `"${text.replaceAll('"', '""')}"`;
+}
 
 /** @param columns array of `[header, rowKey]` pairs */
 export function toCsv(columns, rows) {

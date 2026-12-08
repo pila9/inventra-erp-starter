@@ -1,6 +1,10 @@
 .inventory-footnote { display: flex; align-items: center; gap: 7px; margin: 15px 0 0; color: #9aa1aa; font-size: 11px; }
 .toast { position: fixed; z-index: 20; right: 22px; bottom: 22px; display: flex; align-items: center; gap: 9px; max-width: min(440px, calc(100vw - 36px)); padding: 13px 16px; border-radius: 8px; background: #202a36; box-shadow: 0 8px 28px #19233030; color: white; font-size: 12px; }
 .toast svg { flex: 0 0 auto; color: #83d19c; }
+.toast button { display: grid; flex: 0 0 auto; place-items: center; padding: 2px; border: 0; background: transparent; }
+.toast button svg { color: #c5ccd6; }
+.toast-error { background: #8f322c; }
+.toast-error > svg { color: #ffd5d1; }
 .modal-backdrop { position: fixed; z-index: 10; inset: 0; display: grid; place-items: center; padding: 18px; background: #1b253570; }
 .modal { width: min(100%, 480px); max-height: 92vh; overflow: auto; border-radius: 12px; background: white; box-shadow: 0 22px 65px #1720333b; }
 .modal-header { display: flex; align-items: flex-start; justify-content: space-between; padding: 21px 22px; border-bottom: 1px solid #eceef1; }

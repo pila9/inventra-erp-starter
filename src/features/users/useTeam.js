@@ -5,7 +5,7 @@ import { replaceById } from "../../utils/collections.js";
 const noUsers = [];
 
 /** @param onSaved lets the app update the signed-in user if they edited themselves */
-export function useTeam({ notify, onSaved }) {
+export function useTeam({ notify, confirm, onSaved }) {
   const team = useResource(usersApi.list, { initial: noUsers });
   const { setData } = team;
 
@@ -17,24 +17,37 @@ export function useTeam({ notify, onSaved }) {
   }
 
   async function remove(user) {
-    if (!window.confirm(`Remove ${user.fullName} from the team?`)) return;
+    const accepted = await confirm({
+      title: `Remove ${user.fullName}?`,
+      message: "Their account and access will be deleted. This cannot be undone.",
+      confirmLabel: "Remove member",
+    });
+    if (!accepted) return;
     try {
       await usersApi.remove(user.id);
       setData((current) => current.filter((item) => item.id !== user.id));
       notify(`${user.fullName} removed`);
     } catch (error) {
-      notify(`Could not remove team member: ${error.message}`);
+      notify(`Could not remove team member: ${error.message}`, "error");
     }
   }
 
   async function toggleStatus(user) {
     const status = user.status === "DISABLED" ? "ACTIVE" : "DISABLED";
+    if (status === "DISABLED") {
+      const accepted = await confirm({
+        title: `Disable ${user.fullName}?`,
+        message: "They will be signed out and unable to sign in until enabled again.",
+        confirmLabel: "Disable account",
+      });
+      if (!accepted) return;
+    }
     try {
       const updated = await usersApi.update(user.id, { ...user, status });
       setData((current) => replaceById(current, updated));
       notify(`${user.fullName} ${status === "ACTIVE" ? "enabled" : "disabled"}`);
     } catch (error) {
-      notify(`Could not update team member: ${error.message}`);
+      notify(`Could not update team member: ${error.message}`, "error");
     }
   }
 

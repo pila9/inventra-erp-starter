@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { setSessionExpiredHandler } from "../../api/client.js";
 import { authApi } from "../../api/index.js";
 import { useMountEffect } from "../../hooks/useMountEffect.js";
 
@@ -8,9 +9,11 @@ export function useAuth() {
   const [mode, setMode] = useState("checking");
   const [setupAvailable, setSetupAvailable] = useState(false);
   const [startupError, setStartupError] = useState("");
+  const [notice, setNotice] = useState("");
 
   function signIn(nextUser) {
     setUser(nextUser);
+    setNotice("");
     setMode("app");
   }
 
@@ -50,7 +53,14 @@ export function useAuth() {
   /** Keeps the signed-in user current after an admin edits their own profile. */
   const syncUser = (saved) => setUser((current) => (current?.id === saved.id ? saved : current));
 
-  useMountEffect(restore);
+  useMountEffect(() => {
+    setSessionExpiredHandler(() => {
+      setUser(null);
+      setNotice("Your session ended. Please sign in again.");
+      setMode("login");
+    });
+    restore();
+  });
 
-  return { user, mode, setupAvailable, startupError, restore, submit, logout, syncUser };
+  return { user, mode, notice, setupAvailable, startupError, restore, submit, logout, syncUser };
 }

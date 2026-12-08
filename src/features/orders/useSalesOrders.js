@@ -9,7 +9,7 @@ const noOrders = [];
  * @param onStockChanged re-reads inventory after stock moved; may throw
  * @param onFulfillFailed reloads inventory, which may be what made fulfillment fail
  */
-export function useSalesOrders({ notify, onStockChanged, onFulfillFailed }) {
+export function useSalesOrders({ notify, confirm, onStockChanged, onFulfillFailed }) {
   const orders = useResource(ordersApi.list, { initial: noOrders });
   const { setData, load } = orders;
 
@@ -26,19 +26,26 @@ export function useSalesOrders({ notify, onStockChanged, onFulfillFailed }) {
       setData((current) => replaceById(current, order));
       notify(`Order ${salesOrderNumber(order.id)} ${outcome}`);
     } catch (error) {
-      notify(`${failure}: ${error.message}`);
+      notify(`${failure}: ${error.message}`, "error");
     }
   }
 
   const process = (orderId) => changeStatus(ordersApi.process, orderId, "is processing", "Could not process order");
-  const cancel = (orderId) => changeStatus(ordersApi.cancel, orderId, "cancelled", "Could not cancel order");
+  async function cancel(orderId) {
+    const accepted = await confirm({
+      title: `Cancel order ${salesOrderNumber(orderId)}?`,
+      message: "A cancelled order cannot be reopened.",
+      confirmLabel: "Cancel order",
+    });
+    if (accepted) await changeStatus(ordersApi.cancel, orderId, "cancelled", "Could not cancel order");
+  }
 
   async function fulfill(orderId) {
     let order;
     try {
       order = await ordersApi.fulfill(orderId);
     } catch (error) {
-      notify(`Could not fulfill order: ${error.message}`);
+      notify(`Could not fulfill order: ${error.message}`, "error");
       await Promise.all([onFulfillFailed(), load()]);
       return;
     }
@@ -47,7 +54,7 @@ export function useSalesOrders({ notify, onStockChanged, onFulfillFailed }) {
     try {
       await onStockChanged();
     } catch (error) {
-      notify(`Order fulfilled, but inventory could not be refreshed: ${error.message}`);
+      notify(`Order fulfilled, but inventory could not be refreshed: ${error.message}`, "error");
     }
   }
 

@@ -11,11 +11,14 @@ export const authApi = {
   setup: (input) => post("/auth/setup", input),
   login: (input) => post("/auth/login", input),
   logout: () => post("/auth/logout"),
+  changePassword: (input) => post("/auth/password", input),
 };
 
 export const productsApi = {
   list: () => api("/products"),
   create: (input) => post("/products", input),
+  update: (id, input) => patch(`/products/${id}`, input),
+  receive: (id, quantity) => post(`/products/${id}/receipts`, { quantity }),
   recordSale: (id, quantity) => post(`/products/${id}/sales`, { quantity }),
   remove: (id) => remove(`/products/${id}`),
 };

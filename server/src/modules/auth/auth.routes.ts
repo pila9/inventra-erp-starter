@@ -7,7 +7,7 @@ import { prisma } from "../../lib/prisma.js";
 import { enforceRateLimit, resetRateLimit } from "../../lib/rateLimit.js";
 import { route, valid } from "../../lib/route.js";
 import { clearSessionCookie, createSession, sessionTokenFromRequest, tokenHash } from "../../lib/session.js";
-import { isRecord, passwordLength } from "../../lib/validation.js";
+import { isRecord, isValidPassword, passwordLength } from "../../lib/validation.js";
 import { currentUser, requireAuthentication } from "../../middleware/auth.js";
 import { presentUser } from "../users/users.presenter.js";
 import { parseFirstAdmin } from "./auth.schema.js";
@@ -87,6 +87,37 @@ authRouter.post(
     if (!token) throw new HttpError(401, "Sign in to continue.");
     await prisma.authSession.deleteMany({ where: { tokenHash: tokenHash(token) } });
     clearSessionCookie(response);
+    response.status(204).end();
+  }),
+);
+
+authRouter.post(
+  "/password",
+  requireAuthentication,
+  route(async (request, response) => {
+    const { id } = currentUser(response);
+    const key = `password:${id}`;
+    enforceRateLimit(response, key, "Too many password attempts. Try again later.");
+
+    const { currentPassword, newPassword } = isRecord(request.body) ? request.body : {};
+    if (typeof currentPassword !== "string" || currentPassword.length > passwordLength.max) {
+      throw new HttpError(400, "Enter your current password.");
+    }
+    if (!isValidPassword(newPassword)) throw new HttpError(400, "Password must be between 12 and 128 characters.");
+    if (newPassword === currentPassword) throw new HttpError(400, "Choose a password you are not already using.");
+
+    const user = await prisma.userAccount.findUniqueOrThrow({ where: { id }, select: { passwordHash: true } });
+    // 400, not 401: the session is still good, only the typed password is wrong.
+    if (!(await verifyPassword(currentPassword, user.passwordHash || (await dummyPasswordHash)))) {
+      throw new HttpError(400, "Current password is incorrect.");
+    }
+    const token = sessionTokenFromRequest(request)!;
+    await prisma.$transaction([
+      prisma.userAccount.update({ where: { id }, data: { passwordHash: await hashPassword(newPassword) } }),
+      // Sign out every other device.
+      prisma.authSession.deleteMany({ where: { userId: id, tokenHash: { not: tokenHash(token) } } }),
+    ]);
+    resetRateLimit(key);
     response.status(204).end();
   }),
 );

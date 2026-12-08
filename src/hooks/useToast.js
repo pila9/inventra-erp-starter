@@ -1,15 +1,19 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-const toastMs = 2600;
+const durationMs = { success: 3000, error: 7000 };
 
+/** `notify(message)` for success, `notify(message, "error")` for problems. */
 export function useToast() {
-  const [notice, setNotice] = useState("");
+  const [toast, setToast] = useState(null);
 
   useEffect(() => {
-    if (!notice) return undefined;
-    const timeout = window.setTimeout(() => setNotice(""), toastMs);
+    if (!toast) return undefined;
+    const timeout = window.setTimeout(() => setToast(null), durationMs[toast.type]);
     return () => window.clearTimeout(timeout);
-  }, [notice]);
+  }, [toast]);
 
-  return [notice, setNotice];
+  const notify = useCallback((message, type = "success") => setToast({ message, type }), []);
+  const dismiss = useCallback(() => setToast(null), []);
+
+  return { toast, notify, dismiss };
 }

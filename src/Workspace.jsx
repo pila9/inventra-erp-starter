@@ -1,6 +1,7 @@
-import { useState } from "react";
-import { Check } from "lucide-react";
-import { canAccess, modules } from "./config/modules.js";
+import { useEffect, useState } from "react";
+import { Toast } from "./components/Toast.jsx";
+import { canAccess, moduleFromHash, modules } from "./config/modules.js";
+import { ChangePasswordModal } from "./features/auth/ChangePasswordModal.jsx";
 import { DashboardPage } from "./features/dashboard/DashboardPage.jsx";
 import { fetchDashboard } from "./features/dashboard/fetchDashboard.js";
 import { InventoryPage } from "./features/inventory/InventoryPage.jsx";
@@ -17,6 +18,7 @@ import { SupportPage } from "./features/support/SupportPage.jsx";
 import { useSupport } from "./features/support/useSupport.js";
 import { UserAccessPage } from "./features/users/UserAccessPage.jsx";
 import { useTeam } from "./features/users/useTeam.js";
+import { useConfirm } from "./hooks/useConfirm.jsx";
 import { useMountEffect } from "./hooks/useMountEffect.js";
 import { useResource } from "./hooks/useResource.js";
 import { useToast } from "./hooks/useToast.js";
@@ -28,20 +30,23 @@ import { Topbar } from "./layout/Topbar.jsx";
  * Wires the feature hooks together and picks the screen to show.
  */
 export function Workspace({ user, onUserSaved, onLogout }) {
-  const [currentView, setCurrentView] = useState("Dashboard");
-  const [notice, notify] = useToast();
+  const [currentView, setCurrentView] = useState(() => moduleFromHash(user, window.location.hash)?.view ?? "Dashboard");
+  const [changingPassword, setChangingPassword] = useState(false);
+  const { toast, notify, dismiss } = useToast();
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
-  const inventory = useInventory(notify);
+  const inventory = useInventory({ notify, confirm });
   const settings = useSettings(notify);
   const support = useSupport(notify);
   const salesReport = useSalesReport();
-  const team = useTeam({ notify, onSaved: onUserSaved });
+  const team = useTeam({ notify, confirm, onSaved: onUserSaved });
 
   // Production and orders move stock, so they refresh inventory (if the user may see it).
   const onStockChanged = () => (user.permissions.INVENTORY ? inventory.refresh() : Promise.resolve());
-  const production = useProduction({ notify, onStockChanged });
+  const production = useProduction({ notify, confirm, onStockChanged });
   const salesOrders = useSalesOrders({
     notify,
+    confirm,
     onStockChanged,
     onFulfillFailed: () => (user.permissions.INVENTORY ? inventory.load() : Promise.resolve()),
   });
@@ -61,8 +66,6 @@ export function Workspace({ user, onUserSaved, onLogout }) {
     { initialLoading: true },
   );
 
-  useMountEffect(dashboard.load);
-
   const loaders = {
     Dashboard: dashboard.load,
     Inventory: inventory.load,
@@ -73,11 +76,37 @@ export function Workspace({ user, onUserSaved, onLogout }) {
     Setting: settings.load,
   };
 
+  /** Shows a screen and refreshes its data. */
+  function show(view) {
+    setCurrentView(view);
+    loaders[view]?.();
+  }
+
   function navigate(view) {
     const module = modules.find((candidate) => candidate.view === view);
     if (!module || !canAccess(user, module)) return;
-    setCurrentView(view);
-    loaders[view]?.();
+    window.history.pushState(null, "", `#${module.slug}`);
+    show(view);
+  }
+
+  useMountEffect(() => {
+    // The dashboard load also provides the data other screens share.
+    dashboard.load();
+    if (currentView !== "Dashboard") loaders[currentView]?.();
+  });
+
+  // Browser back and forward buttons.
+  useEffect(() => {
+    const onPopState = () => show(moduleFromHash(user, window.location.hash)?.view ?? "Dashboard");
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  });
+
+  const currentLabel = modules.find((module) => module.view === currentView).label;
+
+  async function logout() {
+    await onLogout();
+    window.history.replaceState(null, "", window.location.pathname);
   }
 
   const screens = {
@@ -105,15 +134,14 @@ export function Workspace({ user, onUserSaved, onLogout }) {
         onNavigate={navigate}
       />
       <main className="main">
-        <Topbar user={user} currentView={currentView} onLogout={onLogout} />
+        <Topbar user={user} title={currentLabel} onChangePassword={() => setChangingPassword(true)} onLogout={logout} />
         {screens[currentView]()}
       </main>
-      {notice && (
-        <div className="toast" role="status">
-          <Check size={16} />
-          {notice}
-        </div>
+      {changingPassword && (
+        <ChangePasswordModal onChanged={() => notify("Password changed")} onClose={() => setChangingPassword(false)} />
       )}
+      {confirmDialog}
+      <Toast toast={toast} onDismiss={dismiss} />
     </div>
   );
 }

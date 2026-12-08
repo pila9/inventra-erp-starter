@@ -30,7 +30,6 @@
   .inventory-count { font-size: 15px; }
   .toolbar { display: grid; grid-template-columns: 1fr 1fr; }
   .search-field { width: 100%; grid-column: 1 / -1; }
-  .filter-control { display: none; }
   .select-control { min-width: 0; }
   .stock-select { min-width: 0; }
   .toolbar > .bulk-delete { grid-column: 1 / -1; margin-left: 0; }

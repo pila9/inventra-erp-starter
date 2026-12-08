@@ -1,8 +1,23 @@
-import { MoreHorizontal, Package, Trash2 } from "lucide-react";
+import { Package, PackagePlus, Pencil, ShoppingCart, Trash2 } from "lucide-react";
 import { formatMoney } from "../../utils/format.js";
 import { stockStatus } from "../../utils/stock.js";
 
-export function ProductTable({ products, selectedIds, onToggle, onSell, onDelete }) {
+function RowAction({ icon: Icon, label, name, danger, disabled, onClick }) {
+  return (
+    <button
+      className={danger ? "icon-button row-action danger" : "icon-button row-action"}
+      type="button"
+      title={label}
+      aria-label={`${label}: ${name}`}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <Icon size={16} />
+    </button>
+  );
+}
+
+export function ProductTable({ products, selectedIds, onToggle, onSell, onReceive, onEdit, onDelete }) {
   const allSelected = products.length > 0 && products.every((product) => selectedIds.includes(product.id));
 
   return (
@@ -66,23 +81,27 @@ export function ProductTable({ products, selectedIds, onToggle, onSell, onDelete
               <td>{formatMoney(product.unitPrice)}</td>
               <td>
                 <div className="row-actions">
-                  <button
-                    className="icon-button row-menu"
-                    type="button"
-                    aria-label={`More actions for ${product.name}`}
-                    onClick={() => onSell(product)}
+                  <RowAction
+                    icon={ShoppingCart}
+                    label="Record sale"
+                    name={product.name}
                     disabled={product.stock < 1}
-                  >
-                    <MoreHorizontal size={19} />
-                  </button>
-                  <button
-                    className="icon-button row-delete"
-                    type="button"
-                    aria-label={`Delete ${product.name}`}
+                    onClick={() => onSell(product)}
+                  />
+                  <RowAction
+                    icon={PackagePlus}
+                    label="Receive stock"
+                    name={product.name}
+                    onClick={() => onReceive(product)}
+                  />
+                  <RowAction icon={Pencil} label="Edit" name={product.name} onClick={() => onEdit(product)} />
+                  <RowAction
+                    icon={Trash2}
+                    label="Delete"
+                    name={product.name}
+                    danger
                     onClick={() => onDelete(product)}
-                  >
-                    <Trash2 size={16} />
-                  </button>
+                  />
                 </div>
               </td>
             </tr>

@@ -14,3 +14,7 @@ test("formatting helpers", () => {
   assert.equal(plural(2, "item"), "2 items");
   assert.equal(matchesQuery("ADA", "Ada", "x@y.z"), true);
 });
+
+test("toCsv defuses spreadsheet formulas but leaves numbers alone", () => {
+  assert.equal(toCsv([["V", "v"]], [{ v: "=1+1" }, { v: -5 }]), '"V"\r\n"\'=1+1"\r\n"-5"');
+});

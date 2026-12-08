@@ -1,4 +1,5 @@
-export const formatMoney = (amount) => `$${amount.toFixed(2)}`;
+export const formatMoney = (amount) =>
+  `$${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const documentNumber = (prefix) => (id) => `${prefix}-${String(id).padStart(5, "0")}`;
 export const salesOrderNumber = documentNumber("SO");

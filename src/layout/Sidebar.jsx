@@ -1,4 +1,4 @@
-import { Boxes, ChevronDown } from "lucide-react";
+import { Boxes } from "lucide-react";
 import { classNames } from "../components/classNames.js";
 import { canAccess, modules } from "../config/modules.js";
 
@@ -14,7 +14,7 @@ export function Sidebar({ user, currentView, businessName, onNavigate }) {
       <nav className="navigation" aria-label="Main navigation">
         {modules
           .filter((module) => canAccess(user, module))
-          .map(({ view, icon: Icon }) => {
+          .map(({ view, label, icon: Icon }) => {
             const active = view === currentView;
             return (
               <button
@@ -22,11 +22,11 @@ export function Sidebar({ user, currentView, businessName, onNavigate }) {
                 key={view}
                 type="button"
                 aria-current={active ? "page" : undefined}
-                title={view}
+                title={label}
                 onClick={() => onNavigate(view)}
               >
                 <Icon size={19} strokeWidth={2.1} />
-                <span>{view}</span>
+                <span>{label}</span>
               </button>
             );
           })}
@@ -40,7 +40,6 @@ export function Sidebar({ user, currentView, businessName, onNavigate }) {
             <b>{businessName}</b>
             <small>Business workspace</small>
           </span>
-          <ChevronDown size={15} />
         </div>
         <small className="version">INVENTRA ERP · STARTER</small>
       </div>

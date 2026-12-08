@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { LogOut } from "lucide-react";
+import { KeyRound, LogOut } from "lucide-react";
 import { initials } from "../utils/format.js";
 
-export function ProfileMenu({ user, onLogout }) {
+export function ProfileMenu({ user, onChangePassword, onLogout }) {
   const [open, setOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState("");
@@ -47,6 +47,18 @@ export function ProfileMenu({ user, onLogout }) {
               {error}
             </p>
           )}
+          <button
+            type="button"
+            role="menuitem"
+            className="profile-action"
+            onClick={() => {
+              setOpen(false);
+              onChangePassword();
+            }}
+          >
+            <KeyRound size={16} />
+            Change password
+          </button>
           <button type="button" role="menuitem" className="profile-logout" onClick={logout} disabled={loggingOut}>
             <LogOut size={16} />
             {loggingOut ? "Signing out…" : "Sign out"}

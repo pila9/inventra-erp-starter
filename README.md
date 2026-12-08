@@ -12,7 +12,9 @@ The Reports module summarizes fulfilled sales for a selected date range, includi
 
 Authentication uses email/password accounts, salted PBKDF2 password hashes, and seven-day server-side sessions. Session tokens are stored hashed in the database and sent only in HttpOnly, SameSite=Strict cookies. Protected API routes require an active session and enforce the user's module permissions.
 
-On first run, set `AUTH_SETUP_SECRET` in `.env` to a unique random value of at least 32 characters (for example, generate one with `openssl rand -hex 32`), restart the API, and use the setup screen to create the first administrator. Setup can only be completed once. The administrator can create team accounts and set an initial password in User Access. Existing profile records have no password until an administrator sets one. There is no email invitation, password reset, or self-service password-change flow yet; use another administrator account to reset a team member's password, and keep a separate recovery plan for the first administrator.
+On first run, set `AUTH_SETUP_SECRET` in `.env` to a unique random value of at least 32 characters (for example, generate one with `openssl rand -hex 32`), restart the API, and use the setup screen to create the first administrator. Setup can only be completed once. The administrator can create team accounts and set an initial password in User Access. Existing profile records have no password until an administrator sets one. Signed-in users can change their own password from the profile menu. There is no email invitation or forgotten-password flow yet; an administrator resets a team member's password, so keep a separate recovery plan for the first administrator.
+
+Demo accounts are hidden by default. Setting `VITE_SHOW_DEMO_LOGINS=true` shows their passwords to every visitor, so use it only for a throwaway demo.
 
 The User Access module manages team profile records, Admin/Manager/Staff roles, active/invited/disabled status, passwords, and per-module access settings. Only active administrator accounts can manage team access; non-admin accounts cannot grant themselves administrator or User Access privileges. Disabling or changing a user's password revokes their existing sessions.
 
@@ -60,10 +62,12 @@ Routes live in `server/src/modules/<name>/<name>.routes.ts`:
 | `POST` | `/api/auth/login` | Sign in with email and password |
 | `GET` | `/api/auth/me` | Get the current signed-in user |
 | `POST` | `/api/auth/logout` | Revoke the current session |
+| `POST` | `/api/auth/password` | Change your own password and sign out other devices |
 | `GET` | `/api/products` | List inventory |
 | `POST` | `/api/products` | Create a product |
 | `PATCH` | `/api/products/:id` | Update a product |
 | `POST` | `/api/products/:id/sales` | Record a sale and decrement stock |
+| `POST` | `/api/products/:id/receipts` | Receive stock and reduce the incoming count |
 | `DELETE` | `/api/products/:id` | Delete a product |
 | `GET` | `/api/users` | List user profiles and module access settings |
 | `POST` | `/api/users` | Create a user profile |

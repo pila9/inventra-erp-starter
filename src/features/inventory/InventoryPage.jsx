@@ -1,18 +1,34 @@
 import { useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Package, Plus, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Package, Plus, Trash2, X } from "lucide-react";
 import { SearchField, SelectFilter } from "../../components/Controls.jsx";
 import { EmptyState, ErrorState, Footnote, LoadingState } from "../../components/Feedback.jsx";
 import { PageHeading } from "../../components/Page.jsx";
-import { AddProductModal } from "./AddProductModal.jsx";
+import { downloadCsv } from "../../utils/csv.js";
+import { localDateString } from "../../utils/date.js";
+import { ProductFormModal } from "./ProductFormModal.jsx";
 import { ProductTable } from "./ProductTable.jsx";
-import { RecordSaleModal } from "./RecordSaleModal.jsx";
-import { pageSize } from "./useInventory.js";
+import { StockMovementModal } from "./StockMovementModal.jsx";
+import { pageSizes } from "./useInventory.js";
+
+const csvColumns = [
+  ["Name", "name"],
+  ["SKU", "sku"],
+  ["Category", "category"],
+  ["Stock", "stock"],
+  ["Incoming", "incoming"],
+  ["Unit price", "unitPrice"],
+  ["Low-stock alert at", "lowStockThreshold"],
+];
 
 export function InventoryPage({ inventory, defaultThreshold }) {
   const { items, filters, setFilter, filtered, page, setPage, pageCount, pageItems, selectedIds, loading, error } =
     inventory;
-  const [adding, setAdding] = useState(false);
-  const [selling, setSelling] = useState(null);
+  const { pageSize } = inventory;
+  // null = no dialog, otherwise { type: "add" | "edit" | "sale" | "receipt", product }
+  const [dialog, setDialog] = useState(null);
+  const open = (type) => (product) => setDialog({ type, product });
+  const close = () => setDialog(null);
+  const exportCsv = () => downloadCsv(`inventory-${localDateString(new Date())}.csv`, csvColumns, filtered);
   const range = `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, filtered.length)}`;
 
   return (
@@ -37,10 +53,6 @@ export function InventoryPage({ inventory, defaultThreshold }) {
             </button>
           )}
         </SearchField>
-        <div className="filter-control">
-          <ClipboardList size={16} />
-          <span>Filter</span>
-        </div>
         <SelectFilter
           label="Filter by category"
           value={filters.category}
@@ -61,7 +73,10 @@ export function InventoryPage({ inventory, defaultThreshold }) {
           <option>Low stock</option>
           <option>Out of stock</option>
         </SelectFilter>
-        <button className="primary-button" type="button" onClick={() => setAdding(true)}>
+        <button className="secondary-button" type="button" onClick={exportCsv} disabled={!filtered.length}>
+          <Download size={15} /> Export CSV
+        </button>
+        <button className="primary-button" type="button" onClick={() => setDialog({ type: "add" })}>
           <Plus size={18} /> Add Product
         </button>
         {selectedIds.length > 0 && (
@@ -77,7 +92,9 @@ export function InventoryPage({ inventory, defaultThreshold }) {
             products={pageItems}
             selectedIds={selectedIds}
             onToggle={inventory.toggleSelected}
-            onSell={setSelling}
+            onSell={open("sale")}
+            onReceive={open("receipt")}
+            onEdit={open("edit")}
             onDelete={inventory.deleteProduct}
           />
           {!loading && !error && pageItems.length === 0 && (
@@ -100,9 +117,14 @@ export function InventoryPage({ inventory, defaultThreshold }) {
           )}
         </div>
         <footer className="table-footer">
-          <span className="rows-per-page">
-            Show {pageSize} rows <ChevronDown size={15} />
-          </span>
+          <label className="rows-per-page">
+            Rows per page
+            <select value={pageSize} onChange={(event) => inventory.setPageSize(Number(event.target.value))}>
+              {pageSizes.map((size) => (
+                <option key={size}>{size}</option>
+              ))}
+            </select>
+          </label>
           <span className="result-count">
             {filtered.length ? `${range} of ${filtered.length} results` : "0 results"}
           </span>
@@ -128,15 +150,23 @@ export function InventoryPage({ inventory, defaultThreshold }) {
       </div>
       <Footnote>Inventory changes are saved to your database.</Footnote>
 
-      {adding && (
-        <AddProductModal
+      {(dialog?.type === "add" || dialog?.type === "edit") && (
+        <ProductFormModal
+          product={dialog.product}
           defaultThreshold={defaultThreshold}
-          onSubmit={inventory.addProduct}
-          onClose={() => setAdding(false)}
+          onSubmit={
+            dialog.product ? (input) => inventory.updateProduct(dialog.product.id, input) : inventory.addProduct
+          }
+          onClose={close}
         />
       )}
-      {selling && (
-        <RecordSaleModal product={selling} onSubmit={inventory.recordSale} onClose={() => setSelling(null)} />
+      {(dialog?.type === "sale" || dialog?.type === "receipt") && (
+        <StockMovementModal
+          type={dialog.type}
+          product={dialog.product}
+          onSubmit={dialog.type === "sale" ? inventory.recordSale : inventory.receive}
+          onClose={close}
+        />
       )}
     </section>
   );

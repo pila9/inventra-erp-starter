@@ -84,3 +84,42 @@ test("staff are refused modules they have no permission for", async () => {
   assert.equal((await call("GET", "/users")).status, 403);
   assert.equal((await call("GET", "/settings")).status, 403);
 });
+
+test("receiving stock adds to stock and reduces incoming", async () => {
+  await call("POST", "/auth/login", { email: "admin@example.com", password: "test-only-password" });
+  const base = { name: "R", sku: "R1", category: "Raw Material", unitPrice: 1, stock: 2, incoming: 5 };
+  const product = await call("POST", "/products", base);
+
+  const received = await call("POST", `/products/${product.body.id}/receipts`, { quantity: 8 });
+
+  assert.equal(received.body.stock, 10);
+  assert.equal(received.body.incoming, 0);
+  assert.equal((await call("POST", `/products/${product.body.id}/receipts`, { quantity: 0 })).status, 400);
+  assert.equal((await call("POST", "/products/999999/receipts", { quantity: 1 })).status, 404);
+
+  // Editing details without sending quantities must not overwrite them.
+  const edit = { name: "Renamed", sku: "R1", category: "Raw Material", unitPrice: 3 };
+  const edited = await call("PATCH", `/products/${product.body.id}`, edit);
+  assert.equal(edited.body.name, "Renamed");
+  assert.equal(edited.body.stock, 10);
+});
+
+test("users can change their own password, which signs out other sessions", async () => {
+  const credentials = { email: "admin@example.com", password: "test-only-password" };
+  await call("POST", "/auth/login", credentials);
+  const otherDevice = cookie;
+  await call("POST", "/auth/login", credentials);
+  const thisDevice = cookie;
+  const newPassword = "test-only-password-2";
+
+  const wrong = { currentPassword: "not-the-password", newPassword };
+  assert.equal((await call("POST", "/auth/password", wrong)).status, 400);
+  const change = { currentPassword: credentials.password, newPassword };
+  assert.equal((await call("POST", "/auth/password", change)).status, 204);
+
+  assert.equal((await call("GET", "/auth/me")).status, 200);
+  cookie = otherDevice;
+  assert.equal((await call("GET", "/auth/me")).status, 401);
+  cookie = thisDevice;
+  assert.equal((await call("POST", "/auth/login", { ...credentials, password: newPassword })).status, 200);
+});

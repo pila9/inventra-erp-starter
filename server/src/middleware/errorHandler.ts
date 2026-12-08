@@ -4,7 +4,7 @@ import { HttpError } from "../lib/httpError.js";
 
 const prismaErrors: Record<string, [status: number, message: string]> = {
   P2002: [409, "A record with this unique value already exists."],
-  P2025: [404, "Product not found."],
+  P2025: [404, "That record no longer exists."],
   P2003: [409, "This product is referenced by an order and cannot be deleted."],
 };
 

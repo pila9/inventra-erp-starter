@@ -9,6 +9,7 @@ export function App() {
     return (
       <AuthPage
         mode={auth.mode}
+        notice={auth.notice}
         setupAvailable={auth.setupAvailable}
         startupError={auth.startupError}
         onSubmit={auth.submit}
