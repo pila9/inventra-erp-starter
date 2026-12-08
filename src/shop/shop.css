@@ -907,3 +907,8 @@ section > h2 {
   border: 1px solid var(--line);
   border-radius: 14px;
 }
+
+.khqr-demo {
+  color: #b42318;
+  font-weight: 700;
+}

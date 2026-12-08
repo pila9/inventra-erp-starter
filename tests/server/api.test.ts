@@ -278,9 +278,9 @@ test("customers can pay by KHQR only while a code is set up and safe to offer", 
   assert.equal((await call("POST", `/orders/${placed.id}/pay`)).status, 409);
   cookie = shopperCookie;
 
-  // A deployed demo site offers no payment code.
+  // A deployed demo site still shows the code, marked as a demo so nobody pays to it.
+  assert.equal((await call("GET", "/shop")).body.khqr.demo, false);
   config.isServerless = true;
-  assert.equal((await call("GET", "/shop")).body.khqr, null);
-  assert.equal((await call("POST", "/shop/orders", order)).status, 400);
+  assert.equal((await call("GET", "/shop")).body.khqr.demo, true);
   config.isServerless = false;
 });

@@ -75,10 +75,9 @@ export function KhqrCard() {
           <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={choose} />
         </label>
         {preview && <img className="khqr-preview" src={preview} alt="KHQR code preview" />}
-        {saved.data?.hiddenFromShop && (
+        {saved.data?.demo && (
           <p className="form-hint">
-            Hidden from the shop while demo logins are on, because any visitor could replace this code. Turn demo logins
-            off to take KHQR payments.
+            Demo logins are on, so any visitor can replace this code. The shop tells customers not to send real money.
           </p>
         )}
       </div>

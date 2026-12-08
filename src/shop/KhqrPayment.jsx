@@ -4,6 +4,11 @@ import { formatMoney } from "../utils/format.js";
 export function KhqrPayment({ khqr, amount, orderNumber }) {
   return (
     <div className="khqr-payment">
+      {khqr.demo && (
+        <p className="khqr-demo" role="alert">
+          This is a demo shop. Do not send real money.
+        </p>
+      )}
       <img src={khqr.imageUrl} alt={`KHQR code of ${khqr.name}`} />
       <p>
         Scan with your bank app and pay <b>{formatMoney(amount)}</b> to <b>{khqr.name}</b>.

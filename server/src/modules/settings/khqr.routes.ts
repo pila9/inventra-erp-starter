@@ -20,7 +20,7 @@ function parseKhqr(value: unknown): Parsed<{ name: string; image: string }> {
 
 const present = async () => {
   const khqr = await findKhqr();
-  return { khqr: khqr && { name: khqr.name, image: khqr.image }, hiddenFromShop: config.shopPaymentsLocked };
+  return { khqr: khqr && { name: khqr.name, image: khqr.image }, demo: config.shopPaymentsAreDemo };
 };
 
 khqrRouter.get(
