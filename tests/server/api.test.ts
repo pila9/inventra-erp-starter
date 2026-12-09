@@ -657,3 +657,35 @@ test("shoppers can continue with Google or Facebook once it is set up", async ()
     globalThis.fetch = realFetch;
   }
 });
+
+test("the phone app signs in with a bearer token instead of a cookie", async () => {
+  const send = (method: string, path: string, headers: Record<string, string>, body?: unknown) =>
+    fetch(baseUrl + path, {
+      method,
+      headers: { "content-type": "application/json", ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  // Earlier tests used up this address's sign-up attempts.
+  const { resetRateLimit } = await import("../../server/src/lib/rateLimit.js");
+  for (const ip of ["127.0.0.1", "::1", "::ffff:127.0.0.1"]) resetRateLimit(`shop-register:${ip}`);
+  const person = { name: "App Shopper", email: "app@example.com", phone: "012 111 222", password: "app-password-1" };
+
+  const website = await send("POST", "/shop/account/register", {}, person);
+  assert.equal(website.status, 201);
+  assert.equal((await website.json()).token, undefined, "the website is never given the token in the body");
+
+  const login = await send("POST", "/shop/account/login", { "x-shop-client": "app" }, person);
+  const { token } = await login.json();
+  assert.match(token, /^[A-Za-z0-9_-]{20,}$/);
+
+  const bearer = { authorization: `Bearer ${token}` };
+  assert.equal((await send("GET", "/shop/account/orders", bearer)).status, 200);
+  assert.equal(
+    (await send("GET", "/shop/account/orders", { authorization: "Bearer not-a-real-token-value-here" })).status,
+    401,
+  );
+  assert.equal((await send("GET", "/shop/account/orders", {})).status, 401);
+
+  assert.equal((await send("POST", "/shop/account/logout", bearer)).status, 204);
+  assert.equal((await send("GET", "/shop/account/orders", bearer)).status, 401, "signing out ends the token");
+});

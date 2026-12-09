@@ -25,6 +25,7 @@ import {
   requireShopCustomer,
   shopTokenFrom,
   startShopSession,
+  tokenForApp,
 } from "./shop.session.js";
 
 export const shopAccountRouter = Router();
@@ -156,8 +157,8 @@ shopAccountRouter.post(
     const customer = await prisma.shopCustomer.create({
       data: { ...details, passwordHash: await hashPassword(password) },
     });
-    await startShopSession(customer.id, response);
-    response.status(201).json({ customer: present(customer) });
+    const token = await startShopSession(customer.id, response);
+    response.status(201).json({ customer: present(customer), ...tokenForApp(request, token) });
   }),
 );
 
@@ -180,8 +181,8 @@ shopAccountRouter.post(
     // 400, not 401: nobody's session has ended.
     if (!customer || !matches) throw new HttpError(400, "Phone number, email or password is incorrect.");
     resetRateLimit(key);
-    await startShopSession(customer.id, response);
-    response.json({ customer: present(customer) });
+    const token = await startShopSession(customer.id, response);
+    response.json({ customer: present(customer), ...tokenForApp(request, token) });
   }),
 );
 

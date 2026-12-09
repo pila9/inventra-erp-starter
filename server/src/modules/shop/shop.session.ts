@@ -9,8 +9,18 @@ import { tokenHash } from "../../lib/session.js";
 const cookieName = "inventra_shop";
 const lifetimeMs = 30 * 24 * 60 * 60 * 1000;
 
-export const shopTokenFrom = (request: Request) =>
-  new RegExp(`(?:^|;\\s*)${cookieName}=([A-Za-z0-9_-]+)`).exec(request.headers.cookie || "")?.[1];
+// The website keeps the token in a cookie. The phone app sends it as "Authorization: Bearer <token>" instead,
+// and asks for it with the header "X-Shop-Client: app".
+const tokenPattern = /^[A-Za-z0-9_-]{20,100}$/;
+export const shopTokenFrom = (request: Request) => {
+  const bearer = /^Bearer (\S+)$/.exec(request.headers.authorization || "")?.[1];
+  if (bearer) return tokenPattern.test(bearer) ? bearer : undefined;
+  return new RegExp(`(?:^|;\\s*)${cookieName}=([A-Za-z0-9_-]+)`).exec(request.headers.cookie || "")?.[1];
+};
+
+/** The phone app cannot use cookies, so it is also given the token in the reply body. */
+export const tokenForApp = (request: Request, token: string) =>
+  request.headers["x-shop-client"] === "app" ? { token } : {};
 
 function writeCookie(response: Response, token: string, maxAgeSeconds: number) {
   const secure = config.isProduction ? "; Secure" : "";
@@ -21,11 +31,13 @@ function writeCookie(response: Response, token: string, maxAgeSeconds: number) {
   );
 }
 
+/** Signs the customer in (cookie) and returns the token, so the app can be given it too. */
 export async function startShopSession(customerId: number, response: Response) {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + lifetimeMs);
   await prisma.shopSession.create({ data: { tokenHash: tokenHash(token), customerId, expiresAt } });
   writeCookie(response, token, lifetimeMs / 1000);
+  return token;
 }
 
 export async function endShopSession(request: Request, response: Response) {
