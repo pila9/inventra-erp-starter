@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Toast } from "./components/Toast.jsx";
 import { canAccess, moduleFromHash, modules } from "./config/modules.js";
+import { ActivityPage } from "./features/activity/ActivityPage.jsx";
+import { useActivity } from "./features/activity/useActivity.js";
 import { ChangePasswordModal } from "./features/auth/ChangePasswordModal.jsx";
 import { DashboardPage } from "./features/dashboard/DashboardPage.jsx";
 import { fetchDashboard } from "./features/dashboard/fetchDashboard.js";
@@ -39,6 +41,7 @@ export function Workspace({ user, onUserSaved, onLogout }) {
   const settings = useSettings(notify);
   const support = useSupport(notify);
   const salesReport = useSalesReport();
+  const activity = useActivity({ active: currentView === "Activity" });
   const team = useTeam({ notify, confirm, onSaved: onUserSaved });
 
   // Production and orders move stock, so they refresh inventory (if the user may see it).
@@ -120,6 +123,7 @@ export function Workspace({ user, onUserSaved, onLogout }) {
     Production: () => <ProductionPage products={inventory.items} production={production} />,
     Order: () => <OrdersPage products={inventory.items} salesOrders={salesOrders} business={settings.data} />,
     Report: () => <ReportsPage salesReport={salesReport} />,
+    Activity: () => <ActivityPage activity={activity} />,
     "User Access": () => <UserAccessPage team={team} currentUserId={user.id} />,
     Support: () => <SupportPage support={support} />,
     Setting: () => <SettingsPage settings={settings} />,

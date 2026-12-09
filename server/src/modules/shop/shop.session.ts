@@ -14,7 +14,8 @@ export const shopTokenFrom = (request: Request) =>
 
 function writeCookie(response: Response, token: string, maxAgeSeconds: number) {
   const secure = config.isProduction ? "; Secure" : "";
-  response.setHeader(
+  // Appended, so social sign-in can also clear its own cookie in the same reply.
+  response.append(
     "Set-Cookie",
     `${cookieName}=${token}; Path=/api/shop; HttpOnly; SameSite=Strict; Max-Age=${maxAgeSeconds}${secure}`,
   );

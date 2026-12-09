@@ -14,6 +14,7 @@ import { parseSupportTicket } from "../support/support.schema.js";
 import { shopAccountRouter } from "./shop.account.routes.js";
 import { parseShopOrder, paywayMethod } from "./shop.schema.js";
 import { requireShopCustomer } from "./shop.session.js";
+import { shopSocialRouter } from "./shop.social.routes.js";
 
 /**
  * The customer website's API. Everything here is PUBLIC: return only what any visitor may see,
@@ -21,6 +22,7 @@ import { requireShopCustomer } from "./shop.session.js";
  */
 export const shopRouter = Router();
 shopRouter.use("/account", shopAccountRouter);
+shopRouter.use("/auth", shopSocialRouter);
 
 const orderNumber = (id: number) => `SO-${String(id).padStart(5, "0")}`;
 
@@ -62,6 +64,7 @@ shopRouter.get(
       },
       banks: bankAccounts.map((account) => ({ ...account, demo: config.shopPaymentsAreDemo })),
       payway: config.payway && { test: config.payway.sandbox },
+      social: { google: Boolean(config.social("google")), facebook: Boolean(config.social("facebook")) },
       business: {
         name: settings?.businessName || "My business",
         email: settings?.contactEmail || "",
@@ -119,8 +122,8 @@ shopRouter.post(
     limit(request, response, "order");
     const account = await requireShopCustomer(request);
     const body = isRecord(request.body) ? request.body : {};
-    // Name and email come from the account, not from the browser.
-    const input = valid(parseShopOrder({ ...body, customer: account.name, email: account.email }));
+    // Name and email come from the account, not from the browser. Phone accounts have no email.
+    const input = valid(parseShopOrder({ ...body, customer: account.name, email: account.email ?? "" }));
     if (body.payment === "KHQR" && !(await findKhqr())) {
       throw new HttpError(400, "KHQR payment is not available. Choose another way to pay.");
     }

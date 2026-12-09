@@ -41,11 +41,17 @@ function DetailsForm({ customer, onUpdated }) {
         Your name
         <input required maxLength="120" autoComplete="name" {...bind("name")} />
       </label>
-      <label>
-        Email
-        <input type="email" value={customer.email} disabled />
-        <small>Your email is your sign-in name and cannot be changed.</small>
-      </label>
+      {(customer.email || customer.loginPhone) && (
+        <label>
+          {customer.email ? "Email" : "Sign-in phone number"}
+          <input value={customer.email || customer.loginPhone} disabled />
+          <small>
+            {customer.social
+              ? `From your ${customer.social} account.`
+              : "You sign in with this, so it cannot be changed."}
+          </small>
+        </label>
+      )}
       <label>
         Phone number
         <input type="tel" maxLength="30" autoComplete="tel" placeholder="012 345 678" {...bind("phone")} />
@@ -113,11 +119,43 @@ function PasswordForm() {
   );
 }
 
-export function ProfileForms({ customer, onUpdated }) {
+const providerNames = [
+  ["google", "Google"],
+  ["facebook", "Facebook"],
+];
+
+/** Lets a customer add Google or Facebook to the account they already have. */
+function ConnectedAccounts({ customer, providers }) {
+  const available = providerNames.filter(([id]) => providers?.[id]);
+  if (!available.length) return null;
+  return (
+    <section className="shop-panel shop-form">
+      <div>
+        <h2>Connected accounts</h2>
+        <small>Connect one, then sign in with a single tap.</small>
+      </div>
+      {available.map(([id, label]) => (
+        <div className="connected-row" key={id}>
+          <b>{label}</b>
+          {customer.connected?.includes(label) ? (
+            <span className="shop-success">Connected</span>
+          ) : (
+            <a className="shop-button secondary" href={`/api/shop/auth/${id}?connect=1`}>
+              Connect {label}
+            </a>
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+export function ProfileForms({ customer, providers, onUpdated }) {
   return (
     <div className="profile-grid">
       <DetailsForm customer={customer} onUpdated={onUpdated} />
-      <PasswordForm />
+      <ConnectedAccounts customer={customer} providers={providers} />
+      {!customer.social && <PasswordForm />}
     </div>
   );
 }

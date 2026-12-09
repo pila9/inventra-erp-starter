@@ -11,6 +11,7 @@ import { isRecord, isValidPassword, passwordLength } from "../../lib/validation.
 import { currentUser, requireAuthentication } from "../../middleware/auth.js";
 import { assertNotDemoAccount } from "../users/users.demo.js";
 import { presentUser } from "../users/users.presenter.js";
+import { logActivity } from "../activity/activity.service.js";
 import { parseFirstAdmin } from "./auth.schema.js";
 import { createFirstAdmin, setupSecretMatches } from "./auth.service.js";
 
@@ -68,10 +69,28 @@ authRouter.post(
     });
     const passwordValid = await verifyPassword(password, user?.passwordHash || (await dummyPasswordHash));
     if (!user || !passwordValid || user.status !== "ACTIVE") {
+      await logActivity({
+        userId: user?.id,
+        userName: user?.fullName,
+        userEmail: email.trim().toLowerCase(),
+        action: "SIGN_IN_FAILED",
+        area: "Sign in",
+        summary: user ? "Wrong password or account not active" : "Unknown email address",
+        ip: request.ip,
+      });
       throw new HttpError(401, "Email or password is incorrect.");
     }
     resetRateLimit(key);
     await createSession(user.id, response);
+    await logActivity({
+      userId: user.id,
+      userName: user.fullName,
+      userEmail: user.email,
+      action: "SIGN_IN",
+      area: "Sign in",
+      summary: "Signed in",
+      ip: request.ip,
+    });
     response.json(presentUser(user));
   }),
 );
@@ -87,6 +106,16 @@ authRouter.post(
     const token = sessionTokenFromRequest(request);
     if (!token) throw new HttpError(401, "Sign in to continue.");
     await prisma.authSession.deleteMany({ where: { tokenHash: tokenHash(token) } });
+    const { id, fullName, email } = currentUser(response);
+    await logActivity({
+      userId: id,
+      userName: fullName,
+      userEmail: email,
+      action: "SIGN_OUT",
+      area: "Sign in",
+      summary: "Signed out",
+      ip: request.ip,
+    });
     clearSessionCookie(response);
     response.status(204).end();
   }),
@@ -120,6 +149,16 @@ authRouter.post(
       prisma.authSession.deleteMany({ where: { userId: id, tokenHash: { not: tokenHash(token) } } }),
     ]);
     resetRateLimit(key);
+    const me = currentUser(response);
+    await logActivity({
+      userId: me.id,
+      userName: me.fullName,
+      userEmail: me.email,
+      action: "EDIT",
+      area: "Sign in",
+      summary: "Changed own password",
+      ip: request.ip,
+    });
     response.status(204).end();
   }),
 );

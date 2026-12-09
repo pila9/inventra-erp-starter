@@ -1,4 +1,4 @@
-import { Boxes, CircleHelp, ClipboardList, LayoutDashboard, Package, Settings, Users } from "lucide-react";
+import { Boxes, CircleHelp, ClipboardList, LayoutDashboard, Package, ScrollText, Settings, Users } from "lucide-react";
 
 /**
  * The sidebar and the permission rules for every screen.
@@ -11,6 +11,14 @@ export const modules = [
   { view: "Order", label: "Orders", slug: "orders", icon: Boxes, permission: "ORDERS" },
   { view: "Report", label: "Reports", slug: "reports", icon: LayoutDashboard, permission: "REPORTS" },
   { view: "User Access", label: "User Access", slug: "users", icon: Users, permission: "USER_ACCESS", adminOnly: true },
+  {
+    view: "Activity",
+    label: "Activity log",
+    slug: "activity",
+    icon: ScrollText,
+    permission: "USER_ACCESS",
+    adminOnly: true,
+  },
   { view: "Support", label: "Support", slug: "support", icon: CircleHelp, permission: "SUPPORT" },
   { view: "Setting", label: "Settings", slug: "settings", icon: Settings, permission: "SETTINGS" },
 ];

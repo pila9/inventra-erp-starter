@@ -13,6 +13,7 @@ const modulePrefixes: [string, AccessModule][] = [
   ["/api/orders", "ORDERS"],
   ["/api/reports", "REPORTS"],
   ["/api/users", "USER_ACCESS"],
+  ["/api/activity", "USER_ACCESS"],
   ["/api/support", "SUPPORT"],
   ["/api/settings", "SETTINGS"],
 ];

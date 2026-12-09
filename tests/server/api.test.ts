@@ -7,12 +7,16 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { imageType, isPublicAddress } from "../../server/src/lib/publicImage.js";
 
 // A throwaway database, set before the app is imported so development data is never touched.
 process.env.DATABASE_URL = `file:${join(mkdtempSync(join(tmpdir(), "inventra-test-")), "test.db")}`;
 process.env.AUTH_SETUP_SECRET = "test-only-setup-secret-0123456789abcdef";
 // Prisma also reads .env, so blank any real PayWay keys: tests must never call ABA.
 process.env.PAYWAY_MERCHANT_ID = process.env.PAYWAY_API_KEY = process.env.PAYWAY_BASE_URL = "";
+// Likewise Google and Facebook.
+process.env.GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_SECRET = "";
+process.env.FACEBOOK_APP_ID = process.env.FACEBOOK_APP_SECRET = "";
 
 let server: Server;
 let baseUrl = "";
@@ -105,6 +109,99 @@ test("receiving stock adds to stock and reduces incoming", async () => {
   const edited = await call("PATCH", `/products/${product.body.id}`, edit);
   assert.equal(edited.body.name, "Renamed");
   assert.equal(edited.body.stock, 10);
+});
+
+test("a spreadsheet upload adds new products, updates known SKUs and lists bad rows", async () => {
+  await call("POST", "/auth/login", { email: "admin@example.com", password: "test-only-password" });
+  await call("POST", "/products", { name: "Old", sku: "IMP-1", category: "Dresses", unitPrice: 5, stock: 7 });
+
+  const rows = [
+    { name: "Dress", sku: "IMP-1", category: "Dresses", unitPrice: 9 },
+    { name: "Shoe", sku: "IMP-2", category: "Shoes", unitPrice: 12, stock: 4, shopCategory: "Shoes" },
+    { name: "No price", sku: "IMP-3", category: "Shoes" },
+    { name: "Again", sku: "imp-2", category: "Shoes", unitPrice: 1 },
+  ];
+  const result = await call("POST", "/products/import", { rows });
+
+  assert.equal(result.status, 200);
+  assert.equal(result.body.created, 1);
+  assert.equal(result.body.updated, 1);
+  assert.deepEqual(
+    result.body.errors.map((error: { row: number }) => error.row),
+    [3, 4],
+  );
+  const list = (await call("GET", "/products")).body as {
+    sku: string;
+    name: string;
+    stock: number;
+    unitPrice: number;
+  }[];
+  const updated = list.find((product) => product.sku === "IMP-1");
+  assert.equal(updated?.name, "Dress");
+  assert.equal(updated?.unitPrice, 9);
+  assert.equal(updated?.stock, 7, "a blank stock cell keeps the stock already counted");
+  assert.equal(list.find((product) => product.sku === "IMP-2")?.stock, 4);
+  assert.equal((await call("POST", "/products/import", { rows: [] })).status, 400);
+});
+
+test("photo links only download pictures from public websites", async () => {
+  await call("POST", "/auth/login", { email: "admin@example.com", password: "test-only-password" });
+  for (const url of [
+    "http://127.0.0.1/a.jpg",
+    "http://localhost/a.jpg",
+    "http://169.254.169.254/latest/meta-data",
+    "http://[::1]/a.jpg",
+    "http://10.0.0.5/a.jpg",
+    "file:///etc/passwd",
+    "ftp://example.com/a.jpg",
+    "http://example.com:8080/a.jpg",
+    "not a link",
+  ]) {
+    assert.equal((await call("POST", "/products/photo-from-link", { url })).status, 400, url);
+  }
+  assert.equal((await call("POST", "/products/photo-from-link", {})).status, 400);
+  assert.equal(isPublicAddress("::ffff:127.0.0.1"), false);
+  assert.equal(isPublicAddress("93.184.216.34"), true);
+  assert.equal(imageType(Buffer.from("<html>")), null);
+  assert.equal(imageType(Buffer.from([0xff, 0xd8, 0xff, 0xe0])), "jpeg");
+});
+
+test("the activity log records who signed in and what they changed, for administrators only", async () => {
+  await call("POST", "/auth/login", { email: "admin@example.com", password: "wrong-password-here" });
+  await call("POST", "/auth/login", { email: "admin@example.com", password: "test-only-password" });
+  const added = await call("POST", "/products", { name: "Logged", sku: "LOG-1", category: "Dresses", unitPrice: 4 });
+  await call("PATCH", `/products/${added.body.id}`, {
+    name: "Logged 2",
+    sku: "LOG-1",
+    category: "Dresses",
+    unitPrice: 5,
+  });
+  await call("POST", "/products", { name: "", sku: "BAD", category: "x", unitPrice: 1 });
+  await call("DELETE", `/products/${added.body.id}`);
+
+  const log = await call("GET", "/activity");
+  assert.equal(log.status, 200);
+  const lines = (log.body.items as { action: string; summary: string; userEmail: string }[]).map(
+    (item) => `${item.action}: ${item.summary}`,
+  );
+  assert.ok(lines.includes("SIGN_IN_FAILED: Wrong password or account not active"));
+  assert.ok(lines.includes("SIGN_IN: Signed in"));
+  assert.ok(lines.includes("ADD: Added product Logged (LOG-1)"));
+  assert.ok(lines.includes("EDIT: Edited product Logged 2"));
+  assert.ok(
+    lines.some((line) => line.startsWith("DELETE: Deleted product Logged 2 (LOG-1)")),
+    lines.join("\n"),
+  );
+  assert.ok(!lines.some((line) => line.includes("BAD")), "a refused request is not logged");
+  assert.ok(!JSON.stringify(log.body).includes("test-only-password"), "passwords are never stored");
+
+  const filtered = await call("GET", "/activity?action=SIGN_IN_FAILED");
+  assert.ok(filtered.body.items.every((item: { action: string }) => item.action === "SIGN_IN_FAILED"));
+
+  const staff = { fullName: "Log Staff", email: "logstaff@example.com", password: "test-only-password", role: "STAFF" };
+  await call("POST", "/users", staff);
+  await call("POST", "/auth/login", staff);
+  assert.equal((await call("GET", "/activity")).status, 403);
 });
 
 test("users can change their own password, which signs out other sessions", async () => {
@@ -227,6 +324,20 @@ test("the shop hides stock, needs an account to order and shows orders only to t
   assert.equal((await call("POST", "/shop/account/password", change)).status, 204);
   assert.equal((await call("GET", "/shop/account/orders")).status, 200, "this device stays signed in");
   assert.equal((await call("POST", "/shop/account/login", shopper)).status, 400, "the old password stops working");
+
+  // A phone number works instead of an email, however it is written.
+  const byPhone = { name: "Caller", phone: "012 345 678", password: "shopper-password" };
+  assert.equal((await call("POST", "/shop/account/register", { ...byPhone, phone: "12" })).status, 400);
+  const joined = await call("POST", "/shop/account/register", byPhone);
+  assert.equal(joined.status, 201);
+  assert.equal(joined.body.customer.loginPhone, "+85512345678");
+  assert.equal(joined.body.customer.email, "");
+  assert.equal((await call("POST", "/shop/orders", order)).status, 201, "ordering needs no email");
+  const again = { ...byPhone, phone: "+855 12-345-678" };
+  assert.equal((await call("POST", "/shop/account/register", again)).status, 409, "one account per number");
+  const signIn = { login: "+855 012 345 678", password: byPhone.password };
+  assert.equal((await call("POST", "/shop/account/login", signIn)).status, 200);
+  assert.equal((await call("POST", "/shop/account/login", { ...signIn, password: "wrong-password" })).status, 400);
 
   const message = { name: "Visitor", email: "v@example.com", subject: "Hello", message: "A question" };
   assert.equal((await call("POST", "/shop/messages", message)).status, 201);
@@ -462,4 +573,87 @@ test("customers can pay by KHQR only while a code is set up and safe to offer", 
   config.isServerless = true;
   assert.equal((await call("GET", "/shop")).body.khqr.demo, true);
   config.isServerless = false;
+});
+
+test("shoppers can continue with Google or Facebook once it is set up", async () => {
+  const open = (path: string, cookies = "") =>
+    fetch(baseUrl + path, { redirect: "manual", headers: { cookie: cookies } });
+  assert.equal((await open("/shop/auth/google")).status, 404, "off until the keys are set");
+
+  process.env.GOOGLE_CLIENT_ID = process.env.FACEBOOK_APP_ID = "test-client";
+  process.env.GOOGLE_CLIENT_SECRET = process.env.FACEBOOK_APP_SECRET = "test-secret";
+  assert.deepEqual((await call("GET", "/shop")).body.social, { google: true, facebook: true });
+
+  // Stand in for Google and Facebook, so the test never leaves this computer.
+  let person = { sub: "g-1", name: "Gina", email: "gina@example.com", email_verified: true, aud: "test-client" };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.startsWith("https://oauth2.googleapis.com/")) {
+      const claims = Buffer.from(JSON.stringify(person)).toString("base64url");
+      return Response.json({ id_token: `x.${claims}.x` });
+    }
+    if (url.startsWith("https://graph.facebook.com/oauth/")) return Response.json({ access_token: "t" });
+    if (url.startsWith("https://graph.facebook.com/me")) return Response.json({ id: "f-1", name: "Fay" });
+    return realFetch(input, init);
+  };
+
+  async function signInWith(provider: string) {
+    const start = await open(`/shop/auth/${provider}`);
+    const state = new URL(start.headers.get("location")!).searchParams.get("state")!;
+    const cookies = start.headers.get("set-cookie")!.split(";")[0];
+    const done = await open(`/shop/auth/${provider}/callback?code=abc&state=${state}`, cookies);
+    cookie = done.headers.get("set-cookie")?.split(";")[0] ?? "";
+    return done.headers.get("location");
+  }
+
+  try {
+    const forged = await open("/shop/auth/google/callback?code=abc&state=guess");
+    assert.equal(forged.headers.get("location"), "/shop?signin=failed#account");
+
+    assert.equal(await signInWith("google"), "/shop#account");
+    const first = (await call("GET", "/shop/account")).body.customer;
+    assert.deepEqual([first.name, first.email, first.social], ["Gina", "gina@example.com", "Google"]);
+    assert.equal(await signInWith("google"), "/shop#account", "the same account again");
+    const password = { login: "gina@example.com", password: "" };
+    assert.equal((await call("POST", "/shop/account/login", password)).status, 400, "no password to guess");
+
+    assert.equal(await signInWith("facebook"), "/shop#account");
+    assert.equal((await call("GET", "/shop/account")).body.customer.social, "Facebook");
+
+    // A signed-in customer can add Google, and only for themselves.
+    const connect = async (as: string, proof?: string) => {
+      const start = await open("/shop/auth/google?connect=1", as);
+      const [state, who, real] = /=(.+)$/.exec(start.headers.get("set-cookie")!.split(";")[0])![1].split(".");
+      const sent = `inventra_shop_state=${state}.${who}.${proof ?? real}`;
+      const done = await open(`/shop/auth/google/callback?code=abc&state=${state}`, sent);
+      return done.headers.get("location");
+    };
+    cookie = "";
+    assert.equal(
+      (await call("POST", "/shop/account/login", { login: "v@example.com", password: "a-new-password" })).status,
+      200,
+    );
+    const owner = cookie;
+    person = { ...person, sub: "g-3", email: "elsewhere@example.com" };
+    assert.equal(await connect(owner, "not-the-proof"), "/shop?signin=failed#account", "a forged owner is refused");
+    assert.equal(await connect(owner), "/shop?signin=connected#account");
+    cookie = owner;
+    assert.deepEqual((await call("GET", "/shop/account")).body.customer.connected, ["Google"]);
+    assert.equal(await signInWith("google"), "/shop#account", "one tap now opens that account");
+    assert.equal((await call("GET", "/shop/account")).body.customer.email, "v@example.com");
+
+    await call("POST", "/shop/account/register", {
+      name: "Other",
+      email: "other2@example.com",
+      password: "shopper-password",
+    });
+    assert.equal(await connect(cookie), "/shop?signin=already-linked#account", "one Google account, one customer");
+
+    // Someone else's password account is never taken over by email.
+    person = { ...person, sub: "g-2", email: "v@example.com" };
+    assert.equal(await signInWith("google"), "/shop?signin=email-used#account");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

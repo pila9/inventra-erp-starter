@@ -19,7 +19,17 @@ function RowAction({ icon: Icon, label, name, danger, disabled, onClick }) {
   );
 }
 
-export function ProductTable({ products, selectedIds, onToggle, onSell, onReceive, onAddColor, onEdit, onDelete }) {
+export function ProductTable({
+  products,
+  selectedIds,
+  onToggle,
+  onSell,
+  onReceive,
+  onAddColor,
+  onEdit,
+  onDelete,
+  onViewPhoto,
+}) {
   const allSelected = products.length > 0 && products.every((product) => selectedIds.includes(product.id));
 
   return (
@@ -63,13 +73,21 @@ export function ProductTable({ products, selectedIds, onToggle, onSell, onReceiv
               </td>
               <td>
                 <div className="product-cell">
-                  <span className="product-image">
-                    {product.image ? (
+                  {product.image ? (
+                    <button
+                      className="product-image clickable"
+                      type="button"
+                      title="View photo"
+                      aria-label={`View photo of ${product.name}`}
+                      onClick={() => onViewPhoto(product)}
+                    >
                       <img src={productPhotoUrl(product)} alt="" loading="lazy" />
-                    ) : (
+                    </button>
+                  ) : (
+                    <span className="product-image">
                       <Package size={19} />
-                    )}
-                  </span>
+                    </span>
+                  )}
                   <span>
                     <b>{productLabel(product)}</b>
                     {product.category === "Finished Good" && product.shopCategory && (

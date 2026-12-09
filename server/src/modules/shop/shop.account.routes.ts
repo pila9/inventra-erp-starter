@@ -12,6 +12,7 @@ import { parseRefundText } from "../orders/orders.schema.js";
 import { paymentQr, settlePayment } from "../payments/payway.service.js";
 import {
   minShopPasswordLength,
+  normalizePhone,
   parsePaymentRef,
   parseProfile,
   parseRegistration,
@@ -28,11 +29,32 @@ import {
 
 export const shopAccountRouter = Router();
 
-// Verified when the email is unknown, so response time does not reveal which accounts exist.
+// Verified when the account is unknown, so response time does not reveal which accounts exist.
 const dummyPasswordHash = hashPassword(randomBytes(32).toString("hex"));
 
-type Customer = { name: string; email: string; phone: string; address: string };
-const present = ({ name, email, phone, address }: Customer) => ({ name, email, phone, address });
+type Customer = {
+  name: string;
+  email: string | null;
+  loginPhone: string | null;
+  googleId: string | null;
+  facebookId: string | null;
+  passwordHash: string;
+  phone: string;
+  address: string;
+};
+const present = ({ name, email, loginPhone, googleId, facebookId, passwordHash, phone, address }: Customer) => {
+  const connected = [googleId && "Google", facebookId && "Facebook"].filter(Boolean);
+  return {
+    name,
+    email: email ?? "",
+    phone,
+    address,
+    ...(loginPhone && { loginPhone }),
+    // Without a password, the customer signs in with Google or Facebook.
+    ...(!passwordHash && { social: googleId ? "Google" : "Facebook" }),
+    ...(connected.length && { connected }),
+  };
+};
 
 /** Paid ahead from a bank app, as opposed to cash at the door. */
 const paysByBank = (notes: string | null) => !["", "Cash on delivery"].includes(paymentMethodOf(notes));
@@ -126,8 +148,10 @@ shopAccountRouter.post(
   route(async (request, response) => {
     enforceRateLimit(response, `shop-register:${request.ip}`, "Too many attempts. Try again later.");
     const { password, ...details } = valid(parseRegistration(request.body));
-    if (await prisma.shopCustomer.findUnique({ where: { email: details.email } })) {
-      throw new HttpError(409, "That email already has an account. Sign in instead.");
+    const { email, loginPhone } = details;
+    if (await prisma.shopCustomer.findUnique({ where: email ? { email } : { loginPhone: loginPhone! } })) {
+      const used = email ? "That email" : "That phone number";
+      throw new HttpError(409, `${used} already has an account. Sign in instead.`);
     }
     const customer = await prisma.shopCustomer.create({
       data: { ...details, passwordHash: await hashPassword(password) },
@@ -142,14 +166,19 @@ shopAccountRouter.post(
   route(async (request, response) => {
     const key = `shop-login:${request.ip}`;
     enforceRateLimit(response, key, "Too many sign-in attempts. Try again later.");
-    const { email, password } = isRecord(request.body) ? request.body : {};
-    if (typeof email !== "string" || typeof password !== "string" || password.length > 128) {
-      throw new HttpError(400, "Enter your email address and password.");
+    // "email" is still read for shop pages opened before phone sign-in was added.
+    const { login, email, password } = isRecord(request.body) ? request.body : {};
+    const typed = typeof login === "string" ? login : email;
+    if (typeof typed !== "string" || typeof password !== "string" || password.length > 128) {
+      throw new HttpError(400, "Enter your phone number or email, and your password.");
     }
-    const customer = await prisma.shopCustomer.findUnique({ where: { email: email.trim().toLowerCase() } });
-    const matches = await verifyPassword(password, customer?.passwordHash ?? (await dummyPasswordHash));
+    const loginPhone = normalizePhone(typed);
+    const customer = await prisma.shopCustomer.findUnique({
+      where: loginPhone ? { loginPhone } : { email: typed.trim().toLowerCase() },
+    });
+    const matches = await verifyPassword(password, customer?.passwordHash || (await dummyPasswordHash));
     // 400, not 401: nobody's session has ended.
-    if (!customer || !matches) throw new HttpError(400, "Email or password is incorrect.");
+    if (!customer || !matches) throw new HttpError(400, "Phone number, email or password is incorrect.");
     resetRateLimit(key);
     await startShopSession(customer.id, response);
     response.json({ customer: present(customer) });
