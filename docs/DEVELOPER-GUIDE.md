@@ -1,0 +1,280 @@
+# Developer guide
+
+How the code is built, configured, deployed and maintained. For what the product does, read
+[BUSINESS-GUIDE.md](BUSINESS-GUIDE.md) first. Day-to-day coding rules are in [../CONTRIBUTING.md](../CONTRIBUTING.md);
+this guide is the map that connects everything.
+
+## 0. Set up on a new computer (about 10 minutes)
+
+```bash
+git clone https://github.com/pila9/inventra-erp-starter.git
+cd inventra-erp-starter
+npm install
+cp .env.example .env     # then fill in .env (see below)
+npm run db:push          # creates the local SQLite database
+npm run db:seed          # sample products
+npm run dev              # open http://localhost:5178/admin and /shop
+npm run verify           # should pass before you change anything
+```
+
+Needs Node 20+ and npm. **Not in git, and must be brought over by the owner:**
+- `.env` (secrets). Copy it with AirDrop, a USB drive or a password manager. Never email or chat it. For a
+  fresh setup you only need `AUTH_SETUP_SECRET` (create the first admin on the sign-in screen) or the demo
+  logins; the Google, Facebook and PayWay keys are optional.
+- Access to **GitHub** (`pila9/inventra-erp-starter`), **Vercel** (team `pila2`), **Neon** (database) and the
+  **Google / Meta / ABA** consoles. Sign in with the owner's accounts on that computer.
+- The **live database**. A clone uses its own local SQLite file with sample data. Do not point a local `.env`
+  at the live Neon database.
+
+Working with an AI tool: open the project folder and let it read `CLAUDE.md`, this guide and the business guide.
+
+## 1. Stack
+
+| Part | Technology |
+| --- | --- |
+| Frontend (two apps) | React 18, Vite, plain JavaScript and CSS (no UI framework) |
+| API | Express 4 + TypeScript (ES modules; imports end in `.js`) |
+| Database | Prisma 6. **SQLite** locally, **PostgreSQL (Neon)** in production |
+| Hosting | Vercel: static frontend + one serverless function (`api/index.ts`) for the API |
+| Tests | `node:test` through `tsx` (API tests use a temporary SQLite file) |
+| Libraries worth knowing | `read-excel-file` / `write-excel-file` (Excel import and example file), `lucide-react` (icons) |
+
+Node 20+ and npm are required.
+
+## 2. The two websites
+
+One repository builds two single-page apps (Vite multi-page, see `vite.config.js`):
+
+| App | HTML entry | Code | Address |
+| --- | --- | --- | --- |
+| Admin ERP | `index.html` | `src/main.jsx` → `src/App.jsx` → `src/Workspace.jsx` | `/admin` |
+| Customer shop | `shop.html` | `src/shop/main.jsx` → `src/shop/ShopApp.jsx` | `/` and `/shop` |
+
+- Shop navigation uses the URL **hash** (`/shop#account`, `/shop#product/12`), so `/shop/anything-else` just
+  shows the shop. Admin navigation also uses hashes (`/admin#inventory`).
+- **Addresses in production** are set in `vercel.json` (redirect `/` → `/shop`, rewrites for `/admin`, `/shop`,
+  and `/api/*` → the function, an `X-Robots-Tag: noindex` header on `/admin`).
+- **Addresses in development** are replicated by the `siteAddresses()` plugin in `vite.config.js`. If you add a
+  route, change **both** files.
+- Both apps call the same API under `/api`. In development Vite proxies `/api` to the Node API
+  (`changeOrigin: false`, so the `Host` header stays `localhost:5178`; the OAuth redirect address depends on it).
+
+## 3. Repository map
+
+```
+api/index.ts            Vercel function entry (wraps server/src/app.ts)
+docs/                   This guide and the business guide
+prisma/
+  schema.prisma             SQLite schema (development, tests)
+  schema.postgresql.prisma  PostgreSQL schema (production)  ← keep both in sync
+server/src/
+  index.ts              Starts the API locally (not used on Vercel)
+  app.ts                Middleware order and router registration (read this first)
+  config.ts             The ONLY place that reads environment variables
+  seed.ts               Sample products for an empty database
+  constants/access.ts   Roles and per-screen permissions (mirror: src/constants/access.js)
+  lib/                  Shared helpers (errors, route wrapper, validation, sessions, rate limit,
+                        images, public-image downloader, money, stock)
+  middleware/           auth.ts (sessions + permissions), errorHandler.ts
+  modules/<feature>/    One folder per feature: *.routes.ts, *.schema.ts, *.service.ts
+src/
+  Workspace.jsx         Signed-in admin shell: wires feature hooks, sidebar, screens
+  config/modules.js     Sidebar entries and who may open them
+  features/<screen>/    Page + dialogs + tables + use<Name>.js hook for one admin screen
+  shop/                 The whole customer shop (own CSS: shop.css)
+  components/, hooks/, api/, utils/, constants/, styles/   Shared admin code
+tests/server, tests/web API tests and pure-function tests
+```
+
+### Server modules
+
+| Module | Responsibility |
+| --- | --- |
+| `auth` | Staff login, logout, first-admin setup, change own password |
+| `users` | Team accounts, roles, permissions (admin only). `users.demo.ts` protects demo accounts |
+| `products` | Inventory CRUD, stock sales/receipts, photos, **Excel import**, **photo-from-link** |
+| `slides` | Shop home-page slides |
+| `orders` | Sales orders, payment state, refunds, PayWay check |
+| `customers` | Saved customer records used by orders |
+| `production` | Production orders (consume materials, add finished goods) |
+| `reports` | Sales reports and analysis |
+| `support` | Tickets and replies |
+| `settings` | Business details, KHQR code, bank accounts, contact links |
+| `payments` | ABA PayWay client (`payway.api.ts`) and order logic (`payway.service.ts`) |
+| `shop` | Everything the customer side calls (see §6) |
+| `activity` | Audit log: recording (`activity.service.ts`), sentence builder (`activity.describe.ts`), list API |
+
+## 4. Request pipeline (`server/src/app.ts`)
+
+```
+cors → JSON parser (400 KB for /api/products and /api/settings/khqr, 32 KB elsewhere)
+  ├─ public:  /api/health, /api/auth/*, /api/shop/*
+  └─ protected: requireAuthentication → requireModulePermission → recordActivity
+        → settings, users, support, products, orders, reports, production, activity
+errorHandler
+```
+
+- **`requireModulePermission`** maps a URL prefix to a permission in `middleware/auth.ts`.
+  **A prefix missing from that table is open to every signed-in staff user.** `/api/users` and `/api/activity`
+  are additionally admin-only.
+- **`recordActivity`** runs for every successful `POST/PATCH/PUT/DELETE` and writes a line to `ActivityLog`.
+  To make a new action readable, add a rule in `activity.describe.ts` (otherwise it logs `METHOD /path`).
+  It must never store request bodies or secrets. It reads only names, SKUs and quantities.
+- Handlers use `route(async …)` and `throw new HttpError(status, message)`; there is no per-route `try/catch`.
+
+## 5. Two separate login systems
+
+| | Staff (admin) | Customers (shop) |
+| --- | --- | --- |
+| Tables | `UserAccount`, `AuthSession`, `UserModulePermission` | `ShopCustomer`, `ShopSession` |
+| Cookie | `inventra_session` (HttpOnly, SameSite=Strict, 7 days) | `inventra_shop` (HttpOnly, SameSite=Strict) |
+| Passwords | PBKDF2 hash (`lib/password.ts`); tokens stored hashed | same |
+| Reaches `/api/*` protected routes | yes | **never** |
+
+### Customer sign-in methods
+- **Phone or email + password**: `shop.account.routes.ts`. Phones are normalised to `+855…` by
+  `normalizePhone` (`shop.schema.ts`). `ShopCustomer.email` and `loginPhone` are optional but unique.
+- **Google / Facebook**: server-side authorization-code flow in `shop.social.routes.ts` and `shop.social.ts`.
+  - `GET /api/shop/auth/:provider` sets a short-lived `inventra_shop_state` cookie (SameSite=Lax, needed because
+    the main cookie is Strict) and redirects to the provider.
+  - `GET /api/shop/auth/:provider/callback` checks state, exchanges the code, reads the profile, then signs in
+    or creates the customer, and redirects to `/shop#account?signin=<code>`.
+  - The redirect URI is **built from the request** (`protocol + Host`): `https://<host>/api/shop/auth/<provider>/callback`.
+    Register exactly that in the Google and Meta consoles for every host you use.
+  - Social accounts have `passwordHash = ""` and are **never auto-linked by email**. Linking is done by the
+    signed-in customer with `?connect=1`, carried in an HMAC-signed state cookie.
+  - Buttons show only when `config.social(provider)` has both id and secret (`catalog.social` in `GET /api/shop`).
+
+## 6. Shop API (`/api/shop`)
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/` | Catalog (Finished Goods with a `shopCategory`, no stock numbers), business info, slides, banks, `social`, `payway` flags |
+| GET | `/images/:id`, `/slides/:id`, `/khqr` | Pictures |
+| POST | `/orders` | Place an order (signed-in customer) |
+| POST | `/messages` | Contact form → creates a Support ticket |
+| POST | `/register`, `/login`, `/logout`, `/password`; GET/PATCH `/` | Account (phone/email) |
+| GET | `/orders` | My orders |
+| POST | `/orders/:id/refund-request`, `/payment-sent`, `/payway`, `/payway/check` | Customer actions |
+| GET | `/auth/:provider`, `/auth/:provider/callback` | Google / Facebook |
+
+## 7. Data model (Prisma)
+
+| Model | Notes |
+| --- | --- |
+| `Product`, `ProductImage` | `shopCategory != ""` and `category = "Finished Good"` → listed in the shop. Photo stored as a base64 data URL (≤ ~280 KB after browser resize) |
+| `SalesOrder`, `SalesOrderItem` | Item/price snapshots. Work status (`OPEN/PROCESSING/FULFILLED/CANCELLED`) and money fields (`paidAt`, `paymentIssue`, `paymentRef`, refund fields, `restockedAt`) are independent |
+| `PaywayPayment` | One per order: transaction id, QR, deeplink, expiry |
+| `Customer` | Staff-side customer records |
+| `ShopCustomer`, `ShopSession` | Shop accounts |
+| `ProductionOrder`, `ProductionMaterial` | Bill of materials per order |
+| `UserAccount`, `UserModulePermission`, `AuthSession` | Staff |
+| `SupportTicket`, `SupportReply` | Support |
+| `AppSettings` | Single row (`id = 1`): business details, default threshold, setup flag |
+| `PaymentQr`, `BankAccount`, `ShopSlide` | Shop payment details and slides |
+| `ActivityLog` | Audit log. No foreign keys, so lines survive deleted users |
+
+## 8. Configuration
+
+All variables are read in `server/src/config.ts` (never elsewhere). Copy `.env.example` to `.env`.
+
+| Variable | Needed | Purpose |
+| --- | :-: | --- |
+| `DATABASE_URL` | yes | SQLite file locally (`file:./dev.db`); Neon **pooled** URL on Vercel |
+| `DATABASE_URL_UNPOOLED` | prod | Neon direct URL (schema changes) |
+| `API_PORT`, `VITE_PORT` | no | Dev ports (API 3001, web 5178 in `.env.example`) |
+| `AUTH_SETUP_SECRET` | first run | ≥ 32 random chars; used once by the setup screen to create the first admin |
+| `VITE_SHOW_DEMO_LOGINS` | no | `false` hides demo buttons **and unlocks** the demo accounts. Build-time (`VITE_`), so redeploy after changing |
+| `GOOGLE_CLIENT_ID` / `_SECRET` | no | Enables "Continue with Google" (both required) |
+| `FACEBOOK_APP_ID` / `_SECRET` | no | Enables "Continue with Facebook" (both required) |
+| `PAYWAY_MERCHANT_ID`, `PAYWAY_API_KEY` | no | Enables ABA PayWay. Without both, the option is hidden |
+| `PAYWAY_BASE_URL` | no | Empty = ABA **sandbox**. Set to the address ABA gives for live payments |
+
+Rules:
+- Never put secrets in `VITE_…` variables or commit them. Changing an environment variable on Vercel needs a
+  **redeploy** to take effect.
+- `config.shopPaymentsAreDemo` (serverless + demo logins on) makes the shop warn customers not to pay.
+- Vercel project: team `pila2`, project `inventra-erp-starter`. Production = branch `main`.
+
+## 9. Running, checking and testing
+
+```bash
+npm install
+cp .env.example .env
+npm run db:push        # create the SQLite database
+npm run db:seed        # sample products (only if empty)
+npm run dev            # web + API; open /admin and /shop
+npm run verify         # lint + format check + tests + build (same as CI)
+```
+
+- The API restarts on every server file change. After `prisma generate` (schema change) restart the API
+  (`touch server/src/app.ts`), or it keeps the old client and answers 500.
+- Tests: `tests/server/api.test.ts` (end-to-end API, including phone/social sign-up with a mocked `fetch`,
+  import, photo-link refusal of private addresses, activity log) and `tests/web/*` (pure functions: CSV/Excel
+  parsing, example file round-trip).
+- Prettier checks `src`, `server`, `tests`, so run `npm run format` before `verify`.
+
+## 10. Changing the database (important)
+
+1. Edit **both** `prisma/schema.prisma` and `prisma/schema.postgresql.prisma`.
+2. Locally: `npm run db:push`, then restart the API.
+3. **Vercel does not change the live database when it builds.** Before merging, apply the change to Neon
+   (project `rapid-credit-68805864`, branch `production`, database `neondb`, SQL Editor).
+   - Generate the SQL: `npx prisma migrate diff --from-schema-datamodel <old schema> --to-schema-datamodel prisma/schema.postgresql.prisma --script`
+     (get the old schema with `git show main:prisma/schema.postgresql.prisma`).
+   - Make it safe to re-run (`IF NOT EXISTS`) and wrap it in `BEGIN; … COMMIT;`.
+   - Verify with `information_schema.columns` before merging.
+4. Prefer **additive** changes (new nullable columns, new tables), so the old code keeps working while the new
+   code deploys.
+5. The `prisma/*.sql` and `prisma/import-to-live.sh` files are one-off live data scripts, not migrations.
+
+## 11. Deploying
+
+1. Branch → commit → PR to `main`. CI runs `npm run verify`.
+2. Run the Neon SQL (§10) if the schema changed.
+3. Merge. Vercel builds `main` and updates production (`npm run vercel-build` = generate PostgreSQL client + build).
+4. Check `/api/health`, `/`, `/admin`, and the feature you changed.
+5. Vercel "Checks failed/pending" on **preview** deployments of feature branches is a known, harmless pattern here.
+   Do not poll the live site with `curl` in a loop; Vercel's security checkpoint will start returning 403.
+
+## 12. How-to recipes
+
+**Add an admin screen** → follow CONTRIBUTING.md ("Adding a module"), including the permission table in
+`middleware/auth.ts` and a rule in `activity.describe.ts` for its write actions.
+
+**Add a product field** → both Prisma schemas + Neon SQL; `ProductInput` and `parseProduct`
+(`products.schema.ts`); `ProductFormModal`/`ShopFields`; if it should be importable, add header aliases in
+`columnNames` (`importProducts.js`), the example file (`exampleFile.js`) and the business guide table.
+
+**Change what a shop section is called** → `shopSections` in **both** `products.schema.ts` and
+`src/constants/labels.js`, plus the heading matcher in `importProducts.js`.
+
+**Add a payment method** → shop side: option in `CartPage.jsx` and instructions component; server side:
+`shop.schema.ts` allowed values; admin side: `paymentState.js` if it changes how "paid" is decided.
+
+**Add a sign-in provider** → `shop.social.ts` (URLs, scopes, profile mapping), `config.social`, a nullable unique
+column on `ShopCustomer` in both schemas, the buttons in `AccountPage.jsx`, and the "Connected accounts" panel.
+
+**Reset a staff password** → User Access in the app. Last resort: update `UserAccount.passwordHash` through a
+script that uses `hashPassword` from `lib/password.ts`, then delete that user's `AuthSession` rows.
+
+## 13. Security notes for maintainers
+
+- Photo links are downloaded by the server (`lib/publicImage.ts`). Keep its protections: http/https only,
+  ports 80/443, public IP addresses only (checked **when connecting**), 3 MB limit, 10 s timeout, max 3
+  redirects, type checked from the file's first bytes. Do not loosen them.
+- Excel/CSV parsing happens in the browser; the server revalidates every row with `parseProduct`.
+- CSV export defuses formula injection (`utils/csv.js`).
+- Login and setup are rate limited (`lib/rateLimit.ts`); behind Vercel the client address needs `trust proxy`.
+- Staff routes and the shop never share sessions. Do not add a shop route under `/api` outside `/api/shop`.
+- Keep secrets out of logs, chat and commits. If a secret is exposed, rotate it in the provider console, update
+  the Vercel variable, and redeploy.
+
+## 14. Known gaps (good next tasks)
+
+- No SMS or email verification, and no forgot-password for shop customers or staff.
+- Facebook app is unpublished (needs privacy-policy and data-deletion pages, then Meta review); Google consent
+  screen is in Testing mode until published.
+- ABA PayWay is sandbox-only until production credentials are received; a full PayWay payment is unproven.
+- Photos are stored in the database (fine for hundreds of products; move to object storage if it grows).
+- Activity log has no retention or export yet.
