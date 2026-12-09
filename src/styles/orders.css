@@ -151,3 +151,76 @@
   color: #3f8268;
   font-weight: 600;
 }
+
+.payment-tag.problem {
+  color: #bd4e46;
+  font-weight: 600;
+}
+
+.payment-tag.refunded {
+  color: #5a63a8;
+  font-weight: 600;
+}
+
+.quick-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quick-choices button {
+  min-height: 34px;
+}
+
+.form-hint,
+.form-warning {
+  margin: 0;
+  color: #68727e;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.form-warning {
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: #fdf3e3;
+  color: #8a5c14;
+}
+
+.modal-form .check-choice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.modal-form .check-choice input {
+  width: 17px;
+  height: 17px;
+}
+
+.refund-request-note {
+  display: block;
+  max-width: 240px;
+  margin-top: 6px;
+  color: #bd4e46;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.payment-tag.check {
+  color: #1f6fb2;
+  font-weight: 600;
+}
+
+.payment-ref-note {
+  display: block;
+  max-width: 240px;
+  margin-top: 6px;
+  color: #1f6fb2;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}

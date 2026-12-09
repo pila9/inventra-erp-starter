@@ -1,13 +1,23 @@
 import { randomBytes } from "node:crypto";
-import { Router } from "express";
+import { Router, type Request } from "express";
+import { config } from "../../config.js";
 import { HttpError } from "../../lib/httpError.js";
 import { hashPassword, verifyPassword } from "../../lib/password.js";
 import { prisma } from "../../lib/prisma.js";
 import { enforceRateLimit, resetRateLimit } from "../../lib/rateLimit.js";
-import { route, valid } from "../../lib/route.js";
+import { requireId, route, valid } from "../../lib/route.js";
 import { tokenHash } from "../../lib/session.js";
 import { isRecord } from "../../lib/validation.js";
-import { minShopPasswordLength, parseProfile, parseRegistration } from "./shop.schema.js";
+import { parseRefundText } from "../orders/orders.schema.js";
+import { paymentQr, settlePayment } from "../payments/payway.service.js";
+import {
+  minShopPasswordLength,
+  parsePaymentRef,
+  parseProfile,
+  parseRegistration,
+  paymentMethodOf,
+  paywayMethod,
+} from "./shop.schema.js";
 import {
   endShopSession,
   findShopCustomer,
@@ -23,6 +33,47 @@ const dummyPasswordHash = hashPassword(randomBytes(32).toString("hex"));
 
 type Customer = { name: string; email: string; phone: string; address: string };
 const present = ({ name, email, phone, address }: Customer) => ({ name, email, phone, address });
+
+/** Paid ahead from a bank app, as opposed to cash at the door. */
+const paysByBank = (notes: string | null) => !["", "Cash on delivery"].includes(paymentMethodOf(notes));
+
+/** Money may have changed hands: staff saw it, the customer could have sent it, or the goods arrived. */
+function canRequestRefund(order: {
+  paidAt: Date | null;
+  notes: string | null;
+  status: string;
+  refundedAt: Date | null;
+  refundRequest: string;
+}) {
+  if (order.refundedAt || order.refundRequest) return false;
+  return Boolean(order.paidAt) || paysByBank(order.notes) || order.status === "FULFILLED";
+}
+
+/** The customer may say they paid until staff have confirmed it or given the money back. */
+function canSendPaymentRef(order: {
+  paidAt: Date | null;
+  refundedAt: Date | null;
+  notes: string | null;
+  status: string;
+}) {
+  // PayWay confirms itself, so there is no number to type.
+  if (paymentMethodOf(order.notes) === paywayMethod) return false;
+  return !order.paidAt && !order.refundedAt && order.status !== "CANCELLED" && paysByBank(order.notes);
+}
+
+function canPayWithPayway(order: Parameters<typeof canSendPaymentRef>[0] & { paymentRef: string }) {
+  if (order.paidAt || order.refundedAt || order.status === "CANCELLED") return false;
+  // A reference means money already arrived and staff are looking at it.
+  return Boolean(config.payway) && !order.paymentRef && paymentMethodOf(order.notes) === paywayMethod;
+}
+
+/** The signed-in customer's own order, or 404. */
+async function ownOrder(request: Request) {
+  const { id: shopCustomerId } = await requireShopCustomer(request);
+  const order = await prisma.salesOrder.findFirst({ where: { id: requireId(request, "Order"), shopCustomerId } });
+  if (!order) throw new HttpError(404, "Order not found.");
+  return order;
+}
 
 shopAccountRouter.get(
   "/",
@@ -136,7 +187,17 @@ shopAccountRouter.get(
         createdAt: order.createdAt,
         totalAmount: order.totalAmount,
         paid: Boolean(order.paidAt),
-        payByKhqr: Boolean(order.notes?.split("\n").includes("Payment: KHQR")),
+        paymentIssue: order.paymentIssue,
+        canRequestRefund: canRequestRefund(order),
+        refundRequest: order.refundRequest,
+        refundReply: order.refundReply,
+        refund: order.refundedAt
+          ? { date: order.refundedAt, amount: order.refundAmount, note: order.refundNote }
+          : null,
+        payMethod: paymentMethodOf(order.notes),
+        canSendPaymentRef: canSendPaymentRef(order),
+        canPayWithPayway: canPayWithPayway(order),
+        paymentRef: order.paymentRef,
         items: order.items.map(({ id, productId, productName, quantity, unitPrice, product }) => ({
           id,
           productName,
@@ -148,5 +209,53 @@ shopAccountRouter.get(
         })),
       })),
     );
+  }),
+);
+
+shopAccountRouter.post(
+  "/orders/:id/refund-request",
+  route(async (request, response) => {
+    const { id: shopCustomerId } = await requireShopCustomer(request);
+    const id = requireId(request, "Order");
+    const { message } = valid(parseRefundText(request.body));
+    // Looked up by owner too, so one customer cannot touch another's order.
+    const order = await prisma.salesOrder.findFirst({ where: { id, shopCustomerId } });
+    if (!order) throw new HttpError(404, "Order not found.");
+    if (!canRequestRefund(order)) throw new HttpError(409, "A refund cannot be requested for this order.");
+    await prisma.salesOrder.update({ where: { id }, data: { refundRequest: message } });
+    response.status(204).end();
+  }),
+);
+
+shopAccountRouter.post(
+  "/orders/:id/payment-sent",
+  route(async (request, response) => {
+    const { id: shopCustomerId } = await requireShopCustomer(request);
+    const id = requireId(request, "Order");
+    const { paymentRef } = valid(parsePaymentRef(request.body));
+    const order = await prisma.salesOrder.findFirst({ where: { id, shopCustomerId } });
+    if (!order) throw new HttpError(404, "Order not found.");
+    if (!canSendPaymentRef(order)) throw new HttpError(409, "This order is not waiting for a bank payment.");
+    // A new number answers any earlier problem, so staff check again.
+    await prisma.salesOrder.update({ where: { id }, data: { paymentRef, paymentIssue: "" } });
+    response.status(204).end();
+  }),
+);
+
+shopAccountRouter.post(
+  "/orders/:id/payway",
+  route(async (request, response) => {
+    const order = await ownOrder(request);
+    if (!canPayWithPayway(order)) throw new HttpError(409, "This order is not waiting for an ABA PayWay payment.");
+    enforceRateLimit(response, `shop-payway:${order.shopCustomerId}`, "Too many attempts. Try again later.");
+    response.json(await paymentQr(order));
+  }),
+);
+
+shopAccountRouter.post(
+  "/orders/:id/payway/check",
+  route(async (request, response) => {
+    const order = await ownOrder(request);
+    response.json({ paid: await settlePayment(order) });
   }),
 );

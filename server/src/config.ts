@@ -13,6 +13,16 @@ export const config = {
     return process.env.AUTH_SETUP_SECRET || "";
   },
   minSetupSecretLength: 32,
+  /** ABA PayWay keys, or null when not set up. The sandbox takes no real money. */
+  get payway() {
+    const merchantId = process.env.PAYWAY_MERCHANT_ID?.trim();
+    const apiKey = process.env.PAYWAY_API_KEY?.trim();
+    if (!merchantId || !apiKey) return null;
+    // ABA's email gives full API addresses, so only the start (https://host) of a pasted one is kept.
+    const address = process.env.PAYWAY_BASE_URL?.trim() || "https://checkout-sandbox.payway.com.kh";
+    const baseUrl = URL.canParse(address) ? new URL(address).origin : "https://checkout-sandbox.payway.com.kh";
+    return { merchantId, apiKey, baseUrl, sandbox: baseUrl.includes("sandbox") };
+  },
   /**
    * Shared accounts behind the sign-in screen's demo buttons (src/config/demoLogins.js).
    * Visitors must not be able to break them. The same switch that hides the buttons unlocks them.

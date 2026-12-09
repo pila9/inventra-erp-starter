@@ -9,6 +9,7 @@ import { ordersRouter } from "./modules/orders/orders.routes.js";
 import { productionRouter } from "./modules/production/production.routes.js";
 import { productsRouter } from "./modules/products/products.routes.js";
 import { reportsRouter } from "./modules/reports/reports.routes.js";
+import { banksRouter } from "./modules/settings/banks.routes.js";
 import { khqrRouter } from "./modules/settings/khqr.routes.js";
 import { settingsRouter } from "./modules/settings/settings.routes.js";
 import { shopRouter } from "./modules/shop/shop.routes.js";
@@ -36,6 +37,7 @@ app.use("/api/shop", shopRouter);
 // Everything below needs a session and the module permission (see middleware/auth.ts).
 app.use("/api", requireAuthentication, requireModulePermission);
 app.use("/api/settings/khqr", khqrRouter);
+app.use("/api/settings/banks", banksRouter);
 app.use("/api/settings", settingsRouter);
 app.use("/api/users", usersRouter);
 app.use("/api/support", supportRouter);

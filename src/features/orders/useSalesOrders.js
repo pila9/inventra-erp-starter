@@ -63,5 +63,49 @@ export function useSalesOrders({ notify, confirm, onStockChanged, onFulfillFaile
       ? changeStatus(ordersApi.unpay, order.id, "marked as not paid", "Could not change payment")
       : changeStatus(ordersApi.pay, order.id, "marked as paid", "Could not change payment");
 
-  return { ...orders, create, process, fulfill, cancel, setPaid };
+  async function checkPayway(id) {
+    try {
+      const order = await ordersApi.paywayCheck(id);
+      setData((current) => replaceById(current, order));
+      const answer = order.paidAt ? "ABA PayWay confirms the payment" : "no completed payment found at ABA PayWay";
+      notify(`Order ${salesOrderNumber(order.id)}: ${answer}`);
+    } catch (error) {
+      notify(`Could not check with ABA PayWay: ${error.message}`, "error");
+    }
+  }
+
+  /** Used by the payment dialogs, which show errors themselves. */
+  async function save(request, outcome) {
+    const order = await request;
+    setData((current) => replaceById(current, order));
+    notify(`Order ${salesOrderNumber(order.id)}: ${outcome}`);
+  }
+
+  const setPaymentIssue = (id, message) =>
+    save(ordersApi.paymentIssue(id, message), message ? "customer can see the problem" : "payment problem cleared");
+  async function refund(id, input) {
+    await save(ordersApi.refund(id, input), "refund recorded");
+    if (!input.restock) return;
+    try {
+      await onStockChanged();
+    } catch (error) {
+      notify(`Refund recorded, but inventory could not be refreshed: ${error.message}`, "error");
+    }
+  }
+  const declineRefund = (id, message) => save(ordersApi.declineRefund(id, message), "customer can see your answer");
+  const removeRefund = (id) => save(ordersApi.removeRefund(id), "refund record removed");
+
+  return {
+    ...orders,
+    create,
+    process,
+    fulfill,
+    cancel,
+    setPaid,
+    setPaymentIssue,
+    refund,
+    declineRefund,
+    removeRefund,
+    checkPayway,
+  };
 }

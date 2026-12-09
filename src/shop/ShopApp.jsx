@@ -25,6 +25,7 @@ export function ShopApp() {
   const [returnTo, setReturnTo] = useState("");
   const business = catalog.data?.business;
   const khqr = catalog.data?.khqr;
+  const banks = catalog.data?.banks ?? [];
   const products = catalog.data?.products ?? [];
   const count = cartLines(cart.quantities, products).reduce((total, line) => total + line.quantity, 0);
 
@@ -87,6 +88,8 @@ export function ShopApp() {
         const afterSignIn = view === "bag" ? (next) => account.setData({ customer: next }) : signedIn;
         return (
           <AccountPage
+            business={business}
+            banks={banks}
             customer={customer}
             khqr={khqr}
             onSignedIn={afterSignIn}
@@ -96,7 +99,17 @@ export function ShopApp() {
         );
       }
       const keepDetails = (details) => account.setData({ customer: { ...customer, ...details } });
-      return <CartPage products={products} cart={cart} customer={customer} khqr={khqr} onPlaced={keepDetails} />;
+      return (
+        <CartPage
+          products={products}
+          cart={cart}
+          customer={customer}
+          khqr={khqr}
+          banks={banks}
+          payway={catalog.data?.payway}
+          onPlaced={keepDetails}
+        />
+      );
     }
     if (view === "contact") return <ContactPage business={business} />;
     // A failed refresh keeps showing the products already loaded.

@@ -4,6 +4,7 @@ import { ErrorBanner, Footnote, FormError, LoadingState } from "../../components
 import { CardHeader, PageHeading } from "../../components/Page.jsx";
 import { useForm } from "../../hooks/useForm.js";
 import { useSubmit } from "../../hooks/useSubmit.js";
+import { BankAccountsCard } from "./BankAccountsCard.jsx";
 import { KhqrCard } from "./KhqrCard.jsx";
 import { defaultAppSettings } from "./useSettings.js";
 
@@ -100,6 +101,7 @@ export function SettingsPage({ settings }) {
             </div>
           </form>
           <KhqrCard />
+          <BankAccountsCard />
           <Footnote icon={ShieldCheck}>Workspace settings are saved to your database.</Footnote>
         </>
       )}

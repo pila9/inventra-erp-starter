@@ -27,6 +27,11 @@ export function InvoiceModal({ order, business, onClose }) {
             <p>{formatDate(order.createdAt)}</p>
             <p>{orderStatusLabels[order.status]}</p>
             {order.paidAt && <p>Paid {formatDate(order.paidAt)}</p>}
+            {order.refundedAt && (
+              <p>
+                Refunded {formatMoney(order.refundAmount)} on {formatDate(order.refundedAt)}
+              </p>
+            )}
           </div>
         </header>
         <p className="invoice-customer">

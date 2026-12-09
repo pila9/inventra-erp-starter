@@ -4,13 +4,15 @@ import { useForm } from "../hooks/useForm.js";
 import { useSubmit } from "../hooks/useSubmit.js";
 import { formatMoney } from "../utils/format.js";
 import { productLabel } from "../utils/productName.js";
+import { BankPayment } from "./BankPayment.jsx";
 import { KhqrPayment } from "./KhqrPayment.jsx";
+import { PaywayPayment } from "./PaywayPayment.jsx";
 import { ProductArt } from "./ProductArt.jsx";
 import { QuantityStepper } from "./QuantityStepper.jsx";
 import { shopApi } from "./shopApi.js";
 import { cartLines } from "./useCart.js";
 
-export function CartPage({ products, cart, customer, khqr, onPlaced }) {
+export function CartPage({ products, cart, customer, khqr, banks, payway, onPlaced }) {
   const { form, bind } = useForm({
     phone: customer.phone,
     address: customer.address,
@@ -35,6 +37,7 @@ export function CartPage({ products, cart, customer, khqr, onPlaced }) {
     });
 
   if (placed) {
+    const account = banks.find(({ bank }) => bank === placed.payment);
     return (
       <section className="shop-panel narrow centered" role="status">
         <CircleCheck className="big-icon" size={52} aria-hidden="true" />
@@ -44,6 +47,13 @@ export function CartPage({ products, cart, customer, khqr, onPlaced }) {
         </p>
         {placed.payment === "KHQR" && khqr && (
           <KhqrPayment khqr={khqr} amount={placed.totalAmount} orderNumber={placed.orderNumber} />
+        )}
+        {account && <BankPayment account={account} amount={placed.totalAmount} orderNumber={placed.orderNumber} />}
+        {placed.payment === "ABA PayWay" && <PaywayPayment orderId={placed.id} />}
+        {(account || placed.payment === "KHQR") && (
+          <p>
+            After you pay, open <a href="#account">My orders</a> and enter the transaction number.
+          </p>
         )}
         <p>
           Follow it under <a href="#account">My orders</a>. We will call you to confirm delivery.
@@ -110,11 +120,23 @@ export function CartPage({ products, cart, customer, khqr, onPlaced }) {
           Payment
           <select {...bind("payment")}>
             <option>Cash on delivery</option>
-            <option>Bank transfer</option>
+            {payway && <option value="ABA PayWay">ABA PayWay (confirmed automatically)</option>}
+            {banks.length ? (
+              banks.map(({ bank }) => (
+                <option key={bank} value={bank}>
+                  {bank} bank transfer
+                </option>
+              ))
+            ) : (
+              <option>Bank transfer</option>
+            )}
             {khqr && <option value="KHQR">KHQR (scan to pay)</option>}
           </select>
         </label>
         {form.payment === "KHQR" && <small>Your QR code appears after you place the order.</small>}
+        {banks.some(({ bank }) => bank === form.payment) && (
+          <small>The account number appears after you place the order.</small>
+        )}
         <label>
           Note (optional)
           <textarea maxLength="400" rows="3" {...bind("notes")} />

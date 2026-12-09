@@ -1,10 +1,16 @@
 import { isEmail, isOneOf, isRecord, type Parsed } from "../../lib/validation.js";
 import { parseSalesOrder, type SalesOrderInput } from "../orders/orders.schema.js";
+import { banks } from "../settings/banks.service.js";
 
 /** Public visitors get tighter limits than staff. */
 export const maxShopQuantity = 100;
 export const maxShopItems = 20;
-export const paymentMethods = ["Cash on delivery", "Bank transfer", "KHQR"] as const;
+export const paywayMethod = "ABA PayWay";
+export const paymentMethods = ["Cash on delivery", "Bank transfer", "KHQR", paywayMethod, ...banks] as const;
+
+/** The way to pay that the customer chose, as written into the order notes. */
+export const paymentMethodOf = (notes: string | null) =>
+  paymentMethods.find((method) => notes?.split("\n").includes(`Payment: ${method}`)) ?? "";
 
 const phonePattern = /^[+\d][\d\s-]{5,29}$/;
 
@@ -60,4 +66,12 @@ export function parseRegistration(value: unknown): Parsed<{ name: string; email:
     return `Password must be between ${minShopPasswordLength} and 128 characters.`;
   }
   return { name: name.trim(), email: email.trim().toLowerCase(), password };
+}
+
+export function parsePaymentRef(value: unknown): Parsed<{ paymentRef: string }> {
+  const paymentRef = isRecord(value) && typeof value.paymentRef === "string" ? value.paymentRef.trim() : "";
+  if (paymentRef.length < 4 || paymentRef.length > 60) {
+    return "Enter the transaction number from your bank receipt (4 to 60 characters).";
+  }
+  return { paymentRef };
 }

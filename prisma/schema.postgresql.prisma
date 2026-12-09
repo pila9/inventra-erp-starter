@@ -64,6 +64,20 @@ model SalesOrder {
   fulfilledAt DateTime?
   /// Set by staff once they have seen the money arrive.
   paidAt      DateTime?
+  /// What is wrong with the payment, in words the shop customer reads. Empty when there is no problem.
+  paymentIssue String    @default("")
+  /// A record of money staff have sent back. The app never moves money itself.
+  refundedAt   DateTime?
+  refundAmount Float     @default(0)
+  refundNote   String    @default("")
+  /// The shop customer's reason for asking for money back, and staff's answer when they say no.
+  refundRequest String   @default("")
+  refundReply   String   @default("")
+  /// Set when returned goods were added back to stock, so it cannot happen twice.
+  restockedAt   DateTime?
+  /// The bank transaction number the shop customer sent to show they paid. Not proof until staff check.
+  paymentRef    String   @default("")
+  payway        PaywayPayment?
   /// Set for orders placed by a signed-in shop customer.
   shopCustomerId Int?
   shopCustomer   ShopCustomer? @relation(fields: [shopCustomerId], references: [id], onDelete: SetNull)
@@ -216,4 +230,22 @@ model PaymentQr {
   name      String
   image     String
   updatedAt DateTime @updatedAt
+}
+
+/// Where shop customers send a bank transfer. One row per bank.
+model BankAccount {
+  bank          String   @id
+  accountName   String
+  accountNumber String
+  updatedAt     DateTime @updatedAt
+}
+
+/// The latest ABA PayWay QR made for an order. Kept apart so order lists stay small.
+model PaywayPayment {
+  orderId   Int        @id
+  order     SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  tranId    String     @unique
+  qrImage   String
+  deeplink  String
+  expiresAt DateTime
 }
