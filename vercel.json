@@ -1,6 +1,7 @@
 {
   "buildCommand": "npm run vercel-build",
   "outputDirectory": "dist",
+  "redirects": [{ "source": "/", "destination": "/shop", "permanent": false }],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api" },
     { "source": "/admin", "destination": "/index.html" },
