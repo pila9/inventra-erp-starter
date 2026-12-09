@@ -7,6 +7,7 @@ import { groupProducts } from "./catalog.js";
 import { CatalogPage } from "./CatalogPage.jsx";
 import { ContactPage } from "./ContactPage.jsx";
 import { HomePage } from "./HomePage.jsx";
+import { DeleteDataPage, PrivacyPage } from "./PolicyPages.jsx";
 import { ProductPage } from "./ProductPage.jsx";
 import { shopApi } from "./shopApi.js";
 import { ShopFooter } from "./ShopFooter.jsx";
@@ -113,6 +114,8 @@ export function ShopApp() {
       );
     }
     if (view === "contact") return <ContactPage business={business} />;
+    if (view === "privacy") return <PrivacyPage business={business} />;
+    if (view === "delete-data") return <DeleteDataPage business={business} />;
     // A failed refresh keeps showing the products already loaded.
     if (catalog.error && !catalog.data) {
       return (
