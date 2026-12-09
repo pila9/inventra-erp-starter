@@ -19,3 +19,5 @@ product does). Coding rules are in `CONTRIBUTING.md`.
 - Do not merge to `main` or change production data or settings without the owner's clear yes: merging `main`
   deploys the live shop.
 - The owner is not very technical: explain in plain, short English and do the work for them where possible.
+- The customer phone app is Flutter in `app/` (guide section 15). After app changes run `cd app && flutter analyze && flutter test`.
+  It uses the live shop unless you pass `--dart-define=API_URL=...`: never place test orders on the live shop.

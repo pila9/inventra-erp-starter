@@ -63,6 +63,7 @@ One repository builds two single-page apps (Vite multi-page, see `vite.config.js
 
 ```
 api/index.ts            Vercel function entry (wraps server/src/app.ts)
+app/                    Flutter customer app for iPhone and Android (section 15)
 docs/                   This guide and the business guide
 prisma/
   schema.prisma             SQLite schema (development, tests)
@@ -130,6 +131,10 @@ errorHandler
 | Cookie | `inventra_session` (HttpOnly, SameSite=Strict, 7 days) | `inventra_shop` (HttpOnly, SameSite=Strict) |
 | Passwords | PBKDF2 hash (`lib/password.ts`); tokens stored hashed | same |
 | Reaches `/api/*` protected routes | yes | **never** |
+
+The customer **phone app** cannot use cookies, so it sends `X-Shop-Client: app` when signing in or registering and
+is given the same session token in the reply body (`token`). It then sends `Authorization: Bearer <token>` on every
+call. `shopTokenFrom` in `shop.session.ts` accepts either; sign-out and the 30-day expiry work the same for both.
 
 ### Customer sign-in methods
 - **Phone or email + password**: `shop.account.routes.ts`. Phones are normalised to `+855…` by
@@ -273,8 +278,38 @@ script that uses `hashPassword` from `lib/password.ts`, then delete that user's 
 ## 14. Known gaps (good next tasks)
 
 - No SMS or email verification, and no forgot-password for shop customers or staff.
+- Phone app (section 15): no Google or Facebook sign-in yet, no ABA PayWay or bank-transfer receipt screens, no app
+  icon or splash screen, and it is not in the App Store or Google Play (needs Apple and Google developer accounts).
 - Facebook app is unpublished (needs privacy-policy and data-deletion pages, then Meta review); Google consent
   screen is in Testing mode until published.
 - ABA PayWay is sandbox-only until production credentials are received; a full PayWay payment is unproven.
 - Photos are stored in the database (fine for hundreds of products; move to object storage if it grows).
 - Activity log has no retention or export yet.
+
+## 15. Customer phone app (`app/`)
+
+A Flutter app (iPhone and Android) that talks to the same `/api/shop` API as the website. Staff keep one product list
+and one set of orders. It shows the home slides, sections, product pages (color and size), the bag, checkout with
+cash on delivery or KHQR, sign-in or sign-up with phone or email, profile, and order history.
+
+| File (`app/lib/`) | Job |
+| --- | --- |
+| `api.dart` | All server calls. Keeps the token in the phone's secure storage. `API_URL` sets the server. |
+| `models.dart` | Data classes and `groupProducts` (a copy of `src/shop/catalog.js`; change both together). |
+| `state.dart` | Shared state: catalog, signed-in customer, bag. |
+| `*_screen.dart`, `widgets.dart`, `theme.dart` | Screens and the pink "Peace LiLy" look. |
+
+Run it (Flutter is installed with `brew install --cask flutter`):
+
+```bash
+cd app && flutter pub get
+flutter run --dart-define=API_URL=http://localhost:3002      # iPhone simulator, with `npm run dev` running
+flutter run --dart-define=API_URL=http://10.0.2.2:3002       # Android emulator (10.0.2.2 is this computer)
+flutter run                                                  # uses the live shop
+flutter test && flutter analyze                              # checks
+```
+
+Notes: the default `API_URL` is the live shop, so a plain `flutter run` creates **real** orders. Plain `http://` is only
+for the local test server; the live shop is `https`. App changes do not deploy anything: a release build for the
+stores is made with `flutter build ipa` or `flutter build appbundle`.
+

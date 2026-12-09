@@ -1,0 +1,167 @@
+import 'dart:convert';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+
+import 'models.dart';
+
+/// Where the shop server lives. Build with `--dart-define=API_URL=http://10.0.2.2:3002` to use a local server
+/// from the Android emulator (iPhone simulator can use http://localhost:3002).
+const siteUrl = String.fromEnvironment(
+  'API_URL',
+  defaultValue: 'https://inventra-erp-starter.vercel.app',
+);
+
+class ApiError implements Exception {
+  ApiError(this.message, {this.status = 0});
+  final String message;
+  final int status;
+  @override
+  String toString() => message;
+}
+
+String absoluteUrl(String path) =>
+    path.startsWith('http') ? path : '$siteUrl$path';
+
+class ShopApi {
+  ShopApi({http.Client? client, FlutterSecureStorage? storage})
+    : _client = client ?? http.Client(),
+      _storage = storage ?? const FlutterSecureStorage();
+
+  final http.Client _client;
+  final FlutterSecureStorage _storage;
+  String? _token;
+
+  static const _tokenKey = 'shop_token';
+
+  Future<void> loadToken() async =>
+      _token = await _storage.read(key: _tokenKey);
+
+  bool get hasToken => _token != null;
+
+  Future<void> _saveToken(String? token) async {
+    _token = token;
+    if (token == null) {
+      await _storage.delete(key: _tokenKey);
+    } else {
+      await _storage.write(key: _tokenKey, value: token);
+    }
+  }
+
+  Future<dynamic> _send(String method, String path, [Object? body]) async {
+    final request = http.Request(method, Uri.parse('$siteUrl/api$path'))
+      ..headers['content-type'] = 'application/json'
+      ..headers['x-shop-client'] = 'app';
+    if (_token != null) request.headers['authorization'] = 'Bearer $_token';
+    if (body != null) request.body = jsonEncode(body);
+    final http.Response response;
+    try {
+      response = await http.Response.fromStream(
+        await _client.send(request).timeout(const Duration(seconds: 30)),
+      );
+    } catch (_) {
+      throw ApiError(
+        'Cannot reach the shop. Check your internet and try again.',
+      );
+    }
+    final data = response.body.isEmpty ? null : jsonDecode(response.body);
+    if (response.statusCode >= 400) {
+      final message = data is Map && data['error'] is String
+          ? data['error'] as String
+          : 'Something went wrong.';
+      throw ApiError(message, status: response.statusCode);
+    }
+    return data;
+  }
+
+  Future<Catalog> catalog() async =>
+      Catalog.fromJson(await _send('GET', '/shop') as Map<String, dynamic>);
+
+  /// The signed-in customer, or null. A token the server no longer accepts is dropped.
+  Future<Customer?> account() async {
+    if (_token == null) return null;
+    try {
+      final data = await _send('GET', '/shop/account') as Map<String, dynamic>;
+      final customer = data['customer'];
+      return customer == null
+          ? null
+          : Customer.fromJson(customer as Map<String, dynamic>);
+    } on ApiError catch (error) {
+      if (error.status == 401) await _saveToken(null);
+      return null;
+    }
+  }
+
+  Future<Customer> _signedIn(dynamic data) async {
+    final map = data as Map<String, dynamic>;
+    await _saveToken(map['token'] as String?);
+    return Customer.fromJson(map['customer'] as Map<String, dynamic>);
+  }
+
+  Future<Customer> login(String login, String password) async => _signedIn(
+    await _send('POST', '/shop/account/login', {
+      'login': login,
+      'password': password,
+    }),
+  );
+
+  Future<Customer> register({
+    required String name,
+    required String login,
+    required String password,
+  }) {
+    final isEmail = login.contains('@');
+    return _send('POST', '/shop/account/register', {
+      'name': name,
+      if (isEmail) 'email': login else 'phone': login,
+      'password': password,
+    }).then(_signedIn);
+  }
+
+  Future<void> logout() async {
+    try {
+      await _send('POST', '/shop/account/logout');
+    } finally {
+      await _saveToken(null);
+    }
+  }
+
+  Future<Customer> updateProfile({
+    required String name,
+    required String phone,
+    required String address,
+  }) async {
+    final data = await _send('PATCH', '/shop/account', {
+      'name': name,
+      'phone': phone,
+      'address': address,
+    });
+    return Customer.fromJson(
+      (data as Map<String, dynamic>)['customer'] as Map<String, dynamic>,
+    );
+  }
+
+  Future<List<Order>> orders() async {
+    final data = await _send('GET', '/shop/account/orders') as List;
+    return data.map((o) => Order.fromJson(o as Map<String, dynamic>)).toList();
+  }
+
+  /// Returns the order number.
+  Future<String> placeOrder({
+    required Map<int, int> quantities,
+    required String phone,
+    required String address,
+    required String payment,
+  }) async {
+    final data = await _send('POST', '/shop/orders', {
+      'phone': phone,
+      'address': address,
+      'payment': payment,
+      'items': [
+        for (final e in quantities.entries)
+          {'productId': e.key, 'quantity': e.value},
+      ],
+    }) as Map<String, dynamic>;
+    return data['orderNumber'] as String;
+  }
+}
