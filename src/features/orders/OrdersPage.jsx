@@ -8,8 +8,12 @@ import { downloadCsv } from "../../utils/csv.js";
 import { localDateString } from "../../utils/date.js";
 import { formatMoney, matchesQuery, salesOrderNumber } from "../../utils/format.js";
 import { CustomersModal } from "./CustomersModal.jsx";
+import { DeclineRefundModal } from "./DeclineRefundModal.jsx";
 import { InvoiceModal } from "./InvoiceModal.jsx";
 import { orderCsvColumns, orderCsvRows } from "./orderCsv.js";
+import { PaymentProblemModal } from "./PaymentProblemModal.jsx";
+import { awaitsRefundAnswer, paymentLabels, paymentState } from "./paymentState.js";
+import { RefundModal } from "./RefundModal.jsx";
 import { SalesOrderModal } from "./SalesOrderModal.jsx";
 import { SalesOrderTable } from "./SalesOrderTable.jsx";
 import { useCustomers } from "./useCustomers.js";
@@ -20,13 +24,19 @@ export function OrdersPage({ products, salesOrders, business }) {
   const [managingCustomers, setManagingCustomers] = useState(false);
   const customers = useCustomers();
   const [invoiceOrder, setInvoiceOrder] = useState(null);
+  const [problemOrder, setProblemOrder] = useState(null);
+  const [refundOrder, setRefundOrder] = useState(null);
+  const [declineOrder, setDeclineOrder] = useState(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const saleProducts = products.filter((product) => product.category === "Finished Good");
   const filtered = orders.filter(
     (order) =>
       matchesQuery(query, order.customer, order.email || "", salesOrderNumber(order.id)) &&
-      (statusFilter === "ALL" || order.status === statusFilter),
+      (statusFilter === "ALL" ||
+        order.status === statusFilter ||
+        paymentState(order) === statusFilter ||
+        (statusFilter === "REQUESTED" && awaitsRefundAnswer(order))),
   );
   const exportCsv = () =>
     downloadCsv(`orders-${localDateString(new Date())}.csv`, orderCsvColumns, orderCsvRows(filtered));
@@ -74,6 +84,10 @@ export function OrdersPage({ products, salesOrders, business }) {
           <SelectFilter label="Filter orders by status" value={statusFilter} onChange={setStatusFilter}>
             <option value="ALL">All statuses</option>
             <Options labels={orderStatusLabels} />
+            <option value="CHECK">{paymentLabels.CHECK}</option>
+            <option value="PROBLEM">{paymentLabels.PROBLEM}</option>
+            <option value="REQUESTED">Refund requested</option>
+            <option value="REFUNDED">{paymentLabels.REFUNDED}</option>
           </SelectFilter>
           <button className="secondary-button" type="button" onClick={exportCsv} disabled={!filtered.length}>
             <Download size={15} /> Export CSV
@@ -103,6 +117,10 @@ export function OrdersPage({ products, salesOrders, business }) {
             onCancel={salesOrders.cancel}
             onInvoice={setInvoiceOrder}
             onSetPaid={salesOrders.setPaid}
+            onProblem={setProblemOrder}
+            onRefund={setRefundOrder}
+            onDecline={setDeclineOrder}
+            onCheckPayway={salesOrders.checkPayway}
           />
         </DataState>
       </div>
@@ -117,6 +135,28 @@ export function OrdersPage({ products, salesOrders, business }) {
         />
       )}
       {managingCustomers && <CustomersModal customers={customers} onClose={() => setManagingCustomers(false)} />}
+      {problemOrder && (
+        <PaymentProblemModal
+          order={problemOrder}
+          onSave={salesOrders.setPaymentIssue}
+          onClose={() => setProblemOrder(null)}
+        />
+      )}
+      {refundOrder && (
+        <RefundModal
+          order={refundOrder}
+          onSave={salesOrders.refund}
+          onRemove={salesOrders.removeRefund}
+          onClose={() => setRefundOrder(null)}
+        />
+      )}
+      {declineOrder && (
+        <DeclineRefundModal
+          order={declineOrder}
+          onSave={salesOrders.declineRefund}
+          onClose={() => setDeclineOrder(null)}
+        />
+      )}
       {invoiceOrder && <InvoiceModal order={invoiceOrder} business={business} onClose={() => setInvoiceOrder(null)} />}
     </section>
   );

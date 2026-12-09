@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHmac } from "node:crypto";
 import { mkdtempSync } from "node:fs";
-import type { Server } from "node:http";
+import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,6 +11,8 @@ import { after, before, test } from "node:test";
 // A throwaway database, set before the app is imported so development data is never touched.
 process.env.DATABASE_URL = `file:${join(mkdtempSync(join(tmpdir(), "inventra-test-")), "test.db")}`;
 process.env.AUTH_SETUP_SECRET = "test-only-setup-secret-0123456789abcdef";
+// Prisma also reads .env, so blank any real PayWay keys: tests must never call ABA.
+process.env.PAYWAY_MERCHANT_ID = process.env.PAYWAY_API_KEY = process.env.PAYWAY_BASE_URL = "";
 
 let server: Server;
 let baseUrl = "";
@@ -287,7 +290,7 @@ test("customers can pay by KHQR only while a code is set up and safe to offer", 
   cookie = shopperCookie;
   assert.equal((await call("POST", "/shop/orders", order)).status, 201);
   const [placed] = (await call("GET", "/shop/account/orders")).body;
-  assert.deepEqual([placed.payByKhqr, placed.paid], [true, false]);
+  assert.deepEqual([placed.payMethod, placed.paid], ["KHQR", false]);
   assert.equal((await call("POST", `/orders/${placed.id}/pay`)).status, 401, "customers cannot mark orders paid");
 
   cookie = adminCookie;
@@ -296,9 +299,163 @@ test("customers can pay by KHQR only while a code is set up and safe to offer", 
   assert.equal((await call("GET", "/shop/account/orders")).body[0].paid, true);
   cookie = adminCookie;
   assert.equal((await call("POST", `/orders/${placed.id}/unpay`)).body.paidAt, null);
+  const issue = { message: "We have not received your payment." };
+  assert.equal((await call("POST", `/orders/${placed.id}/payment-issue`, issue)).status, 200);
+  assert.equal((await call("POST", `/orders/${placed.id}/refund`, { amount: 1, note: "x" })).status, 409, "not paid");
+  cookie = shopperCookie;
+  assert.equal((await call("GET", "/shop/account/orders")).body[0].paymentIssue, issue.message);
+  assert.equal((await call("POST", `/orders/${placed.id}/refund`, { amount: 1, note: "x" })).status, 401);
+
+  cookie = adminCookie;
+  assert.equal((await call("POST", `/orders/${placed.id}/pay`)).body.paymentIssue, "", "paying solves it");
+  assert.equal((await call("POST", `/orders/${placed.id}/payment-issue`, issue)).status, 409, "already paid");
+  const total = placed.totalAmount;
+  const tooMuch = { amount: total + 1, note: "Out of stock" };
+  assert.equal((await call("POST", `/orders/${placed.id}/refund`, tooMuch)).status, 400);
+  assert.equal((await call("POST", `/orders/${placed.id}/refund`, { amount: total, note: " " })).status, 400);
+  assert.equal(
+    (await call("POST", `/orders/${placed.id}/refund`, { amount: total, note: "Out of stock" })).status,
+    200,
+  );
+  assert.equal((await call("POST", `/orders/${placed.id}/unpay`)).status, 409, "refund recorded");
+  assert.equal((await call("POST", `/orders/${placed.id}/fulfill`)).status, 409, "refunded in full");
+  cookie = shopperCookie;
+  assert.equal((await call("GET", "/shop/account/orders")).body[0].refund.amount, total);
+
+  const request = `/shop/account/orders/${placed.id}/refund-request`;
+  assert.equal((await call("POST", request, { message: "Too late" })).status, 409, "already refunded");
+
+  cookie = adminCookie;
+  assert.equal((await call("DELETE", `/orders/${placed.id}/refund`)).body.refundedAt, null);
+  cookie = shopperCookie;
+  assert.equal((await call("POST", request, { message: " " })).status, 400);
+  await call("POST", "/shop/account/register", { ...shopper, email: "stranger@example.com" });
+  assert.equal((await call("POST", request, { message: "Mine" })).status, 404, "someone else's order");
+  cookie = shopperCookie;
+  assert.equal((await call("POST", request, { message: "Wrong size" })).status, 204);
+  cookie = adminCookie;
+  const declined = await call("POST", `/orders/${placed.id}/refund-decline`, { message: "Already sent" });
+  assert.deepEqual([declined.body.refundRequest, declined.body.refundReply], ["Wrong size", "Already sent"]);
+  const cancelled = await call("POST", `/orders/${placed.id}/refund`, { amount: 1, note: "Ok", cancelOrder: true });
+  assert.deepEqual([cancelled.body.status, cancelled.body.refundReply], ["CANCELLED", ""]);
+  assert.equal(
+    (await call("POST", `/orders/${placed.id}/refund`, { amount: 1, note: "Ok", restock: true })).status,
+    409,
+    "nothing left the warehouse",
+  );
+  await call("DELETE", `/orders/${placed.id}/refund`);
+
+  const stockNow = async () =>
+    (await call("GET", "/products")).body.find((item: { id: number }) => item.id === product.body.id).stock;
+  const sold = await call("POST", "/orders", { customer: "Walk in", items: order.items });
+  const before = await stockNow();
+  await call("POST", `/orders/${sold.body.id}/fulfill`);
+  await call("POST", `/orders/${sold.body.id}/pay`);
+  assert.equal(await stockNow(), before - 1);
+  const returned = { amount: 1, note: "Returned", restock: true };
+  assert.equal((await call("POST", `/orders/${sold.body.id}/refund`, returned)).status, 200);
+  assert.equal(await stockNow(), before);
+  assert.equal((await call("POST", `/orders/${sold.body.id}/refund`, returned)).status, 409, "only once");
+  assert.equal(await stockNow(), before);
+  await call("POST", `/orders/${placed.id}/unpay`);
   await call("POST", `/orders/${placed.id}/cancel`);
   assert.equal((await call("POST", `/orders/${placed.id}/pay`)).status, 409);
   cookie = shopperCookie;
+
+  cookie = adminCookie;
+  const aba = { bank: "ABA", accountName: "My Shop", accountNumber: "000 111 222" };
+  const half = { bank: "Wing", accountName: "My Shop", accountNumber: "" };
+  assert.equal((await call("PUT", "/settings/banks", { accounts: [half] })).status, 400);
+  assert.equal((await call("PUT", "/settings/banks", { accounts: [aba] })).status, 200);
+  cookie = shopperCookie;
+  assert.equal((await call("PUT", "/settings/banks", { accounts: [] })).status, 401, "customers cannot change it");
+  assert.equal((await call("GET", "/shop")).body.banks[0].accountNumber, aba.accountNumber);
+  assert.equal((await call("POST", "/shop/orders", { ...order, payment: "Wing" })).status, 400, "not set up");
+  assert.equal((await call("POST", "/shop/orders", { ...order, payment: "ABA" })).status, 201);
+  const mine = async () => (await call("GET", "/shop/account/orders")).body;
+  const transfer = (await mine()).find((item: { payMethod: string }) => item.payMethod === "ABA");
+  const sent = `/shop/account/orders/${transfer.id}/payment-sent`;
+  assert.equal((await call("POST", sent, { paymentRef: "1" })).status, 400);
+  cookie = adminCookie;
+  await call("POST", `/orders/${transfer.id}/payment-issue`, { message: "Not arrived" });
+  cookie = shopperCookie;
+  assert.equal((await call("POST", sent, { paymentRef: "TRX-12345" })).status, 204);
+  const waiting = (await mine()).find((item: { id: number }) => item.id === transfer.id);
+  assert.deepEqual([waiting.paymentRef, waiting.paymentIssue, waiting.paid], ["TRX-12345", "", false]);
+  cookie = adminCookie;
+  await call("POST", `/orders/${transfer.id}/pay`);
+  cookie = shopperCookie;
+  assert.equal((await call("POST", sent, { paymentRef: "TRX-99999" })).status, 409, "already confirmed");
+
+  // ABA PayWay, played by a local stand-in that checks the signatures the way the guide describes.
+  const testKey = "test-only-payway-key";
+  let approved = 0;
+  let qrRequests = 0;
+  const gateway = createServer((request, response) => {
+    let raw = "";
+    request.on("data", (chunk) => (raw += chunk));
+    request.on("end", () => {
+      const body = JSON.parse(raw);
+      const qr = request.url?.endsWith("generate-qr");
+      const signed = qr
+        ? [
+            "req_time",
+            "merchant_id",
+            "tran_id",
+            "amount",
+            "payment_option",
+            "currency",
+            "lifetime",
+            "qr_image_template",
+          ]
+        : ["req_time", "merchant_id", "tran_id"];
+      const expected = createHmac("sha512", testKey)
+        .update(signed.map((field) => body[field]).join(""))
+        .digest("base64");
+      if (body.hash !== expected) return response.end(JSON.stringify({ status: { code: "1" } }));
+      if (qr) qrRequests += 1;
+      response.end(
+        JSON.stringify(
+          qr
+            ? { qrImage: "data:image/png;base64,AAAA", abapay_deeplink: "abamobilebank://test", status: { code: "0" } }
+            : {
+                data: {
+                  payment_status: approved ? "APPROVED" : "PENDING",
+                  total_amount: approved,
+                  payment_currency: "USD",
+                  apv: "123456",
+                },
+              },
+        ),
+      );
+    });
+  });
+  await new Promise<void>((resolve) => gateway.listen(0, resolve));
+  gateway.unref();
+  cookie = shopperCookie;
+  assert.equal((await call("POST", "/shop/orders", { ...order, payment: "ABA PayWay" })).status, 400, "no keys yet");
+  process.env.PAYWAY_MERCHANT_ID = "test-merchant";
+  process.env.PAYWAY_API_KEY = testKey;
+  process.env.PAYWAY_BASE_URL = `http://127.0.0.1:${(gateway.address() as AddressInfo).port}`;
+  const online = (await call("POST", "/shop/orders", { ...order, payment: "ABA PayWay" })).body;
+  const payway = `/shop/account/orders/${online.id}/payway`;
+  assert.equal((await call("POST", payway)).body.deeplink, "abamobilebank://test");
+  await call("POST", payway);
+  assert.equal(qrRequests, 1, "an unexpired code is reused");
+  assert.equal((await call("POST", `${payway}/check`)).body.paid, false);
+  approved = online.totalAmount - 1;
+  assert.equal((await call("POST", `${payway}/check`)).body.paid, false, "too little money");
+  const short = (await mine()).find((item: { id: number }) => item.id === online.id);
+  assert.match(short.paymentIssue, /different/);
+  approved = online.totalAmount;
+  cookie = adminCookie;
+  const confirmed = await call("POST", `/orders/${online.id}/payway-check`);
+  assert.ok(confirmed.body.paidAt);
+  assert.deepEqual([confirmed.body.paymentRef, confirmed.body.paymentIssue], ["PayWay 123456", ""]);
+  delete process.env.PAYWAY_MERCHANT_ID;
+  delete process.env.PAYWAY_API_KEY;
+  delete process.env.PAYWAY_BASE_URL;
+  gateway.close();
 
   // A deployed demo site still shows the code, marked as a demo so nobody pays to it.
   assert.equal((await call("GET", "/shop")).body.khqr.demo, false);

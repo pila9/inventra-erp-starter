@@ -1,5 +1,6 @@
 import { orderStatusLabels } from "../../constants/labels.js";
 import { formatDate, salesOrderNumber } from "../../utils/format.js";
+import { paymentLabels, paymentState } from "./paymentState.js";
 
 export const orderCsvColumns = [
   ["Order", "order"],
@@ -7,6 +8,7 @@ export const orderCsvColumns = [
   ["Customer", "customer"],
   ["Email", "email"],
   ["Status", "status"],
+  ["Payment", "payment"],
   ["Product", "productName"],
   ["SKU", "sku"],
   ["Quantity", "quantity"],
@@ -24,6 +26,7 @@ export const orderCsvRows = (orders) =>
       customer: order.customer,
       email: order.email,
       status: orderStatusLabels[order.status],
+      payment: paymentLabels[paymentState(order)],
       lineTotal: (item.quantity * item.unitPrice).toFixed(2),
     })),
   );

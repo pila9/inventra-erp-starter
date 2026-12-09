@@ -5,13 +5,14 @@ import { sendImage } from "../../lib/image.js";
 import { prisma } from "../../lib/prisma.js";
 import { enforceRateLimit } from "../../lib/rateLimit.js";
 import { requireId, route, valid } from "../../lib/route.js";
-import { isRecord } from "../../lib/validation.js";
+import { isOneOf, isRecord } from "../../lib/validation.js";
 import { createOrder } from "../orders/orders.service.js";
+import { banks, findBankAccounts } from "../settings/banks.service.js";
 import { findKhqr } from "../settings/khqr.service.js";
 import { listSlides } from "../slides/slides.service.js";
 import { parseSupportTicket } from "../support/support.schema.js";
 import { shopAccountRouter } from "./shop.account.routes.js";
-import { parseShopOrder } from "./shop.schema.js";
+import { parseShopOrder, paywayMethod } from "./shop.schema.js";
 import { requireShopCustomer } from "./shop.session.js";
 
 /**
@@ -30,9 +31,10 @@ function limit(request: Request, response: Response, action: string) {
 shopRouter.get(
   "/",
   route(async (_request, response) => {
-    const [settings, khqr, slides, products] = await Promise.all([
+    const [settings, khqr, bankAccounts, slides, products] = await Promise.all([
       prisma.appSettings.findUnique({ where: { id: 1 } }),
       findKhqr(),
+      findBankAccounts(),
       listSlides((id) => `/api/shop/slides/${id}`, { active: true }, 8),
       prisma.product.findMany({
         where: { category: "Finished Good", shopCategory: { not: "" } },
@@ -58,6 +60,8 @@ shopRouter.get(
         imageUrl: `/api/shop/khqr?v=${khqr.updatedAt.getTime()}`,
         demo: config.shopPaymentsAreDemo,
       },
+      banks: bankAccounts.map((account) => ({ ...account, demo: config.shopPaymentsAreDemo })),
+      payway: config.payway && { test: config.payway.sandbox },
       business: {
         name: settings?.businessName || "My business",
         email: settings?.contactEmail || "",
@@ -120,6 +124,12 @@ shopRouter.post(
     if (body.payment === "KHQR" && !(await findKhqr())) {
       throw new HttpError(400, "KHQR payment is not available. Choose another way to pay.");
     }
+    if (isOneOf(banks, body.payment) && !(await findBankAccounts()).some(({ bank }) => bank === body.payment)) {
+      throw new HttpError(400, `${body.payment} payment is not available. Choose another way to pay.`);
+    }
+    if (body.payment === paywayMethod && !config.payway) {
+      throw new HttpError(400, "ABA PayWay is not available. Choose another way to pay.");
+    }
     try {
       const order = await createOrder({ ...input, shopCustomerId: account.id });
       // Remember the delivery details for next time.
@@ -127,7 +137,7 @@ shopRouter.post(
         where: { id: account.id },
         data: { phone: String(body.phone).trim(), address: String(body.address).trim() },
       });
-      response.status(201).json({ orderNumber: orderNumber(order.id), totalAmount: order.totalAmount });
+      response.status(201).json({ id: order.id, orderNumber: orderNumber(order.id), totalAmount: order.totalAmount });
     } catch (error) {
       // The staff message includes the stock count.
       if (error instanceof HttpError && error.status === 409) {

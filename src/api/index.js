@@ -31,6 +31,11 @@ export const slidesApi = {
   remove: (id) => remove(`/products/slides/${id}`),
 };
 
+export const banksApi = {
+  get: () => api("/settings/banks"),
+  save: (accounts) => api("/settings/banks", { method: "PUT", body: { accounts } }),
+};
+
 export const khqrApi = {
   get: () => api("/settings/khqr"),
   save: (input) => api("/settings/khqr", { method: "PUT", body: input }),
@@ -52,6 +57,11 @@ export const ordersApi = {
   cancel: (id) => post(`/orders/${id}/cancel`),
   pay: (id) => post(`/orders/${id}/pay`),
   unpay: (id) => post(`/orders/${id}/unpay`),
+  paymentIssue: (id, message) => post(`/orders/${id}/payment-issue`, { message }),
+  refund: (id, input) => post(`/orders/${id}/refund`, input),
+  paywayCheck: (id) => post(`/orders/${id}/payway-check`),
+  declineRefund: (id, message) => post(`/orders/${id}/refund-decline`, { message }),
+  removeRefund: (id) => api(`/orders/${id}/refund`, { method: "DELETE" }),
 };
 
 export const customersApi = {

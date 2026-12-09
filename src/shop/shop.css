@@ -1331,6 +1331,36 @@ section > h2 {
   list-style: none;
 }
 
+.order-alert {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid #f0c4bf;
+  border-radius: 12px;
+  background: #fdf0ee;
+  color: #8f2f27;
+  overflow-wrap: anywhere;
+}
+
+.order-alert p {
+  margin: 0;
+}
+
+.order-alert p b {
+  white-space: nowrap;
+}
+
+/* The card is narrow on phones, so a button moves down before its name breaks. */
+.order-alert .chat-links li {
+  flex-basis: 150px;
+}
+
+.order-alert.refunded {
+  border-color: #cfd3ee;
+  background: #f1f2fb;
+  color: #3d4480;
+}
+
 .order-steps {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1425,4 +1455,52 @@ section > h2 {
 .shop-form input:disabled {
   background: #f6f1f3;
   color: var(--muted);
+}
+
+.refund-request {
+  margin-top: 12px;
+}
+
+.pay-steps {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.bank-payment {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  text-align: left;
+}
+
+.bank-payment dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 0;
+}
+
+.bank-payment dt {
+  color: var(--muted);
+}
+
+.bank-payment dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.payway-paid {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  color: #1f6b45;
+  font-weight: 700;
 }
