@@ -54,6 +54,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> signInWith(String provider) async {
+    final signedIn = await api.socialSignIn(provider);
+    if (signedIn != null) {
+      customer = signedIn;
+      notifyListeners();
+    }
+  }
+
   Future<void> signOut() async {
     await api.logout();
     customer = null;

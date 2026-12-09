@@ -97,6 +97,8 @@ class Catalog {
     required this.hasKhqr,
     required this.khqrUrl,
     required this.banks,
+    this.google = false,
+    this.facebook = false,
   });
 
   final List<ShopItem> items;
@@ -107,6 +109,8 @@ class Catalog {
   final bool hasKhqr;
   final String? khqrUrl;
   final List<String> banks;
+  final bool google;
+  final bool facebook;
 
   List<String> get sections {
     final seen = <String>[];
@@ -138,6 +142,10 @@ class Catalog {
       email: (business['email'] ?? '') as String,
       hasKhqr: khqr != null,
       khqrUrl: khqr?['imageUrl'] as String?,
+      google:
+          ((json['social'] ?? {}) as Map<String, dynamic>)['google'] == true,
+      facebook:
+          ((json['social'] ?? {}) as Map<String, dynamic>)['facebook'] == true,
       banks: ((json['banks'] ?? []) as List)
           .map((b) => (b as Map<String, dynamic>)['bank'] as String)
           .toList(),

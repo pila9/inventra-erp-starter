@@ -689,3 +689,43 @@ test("the phone app signs in with a bearer token instead of a cookie", async () 
   assert.equal((await send("POST", "/shop/account/logout", bearer)).status, 204);
   assert.equal((await send("GET", "/shop/account/orders", bearer)).status, 401, "signing out ends the token");
 });
+
+test("Google and Facebook sign-in for the phone app hands over a one-time code, never the token", async () => {
+  const { createHash } = await import("node:crypto");
+  const { issueAppHandoff } = await import("../../server/src/modules/shop/shop.session.js");
+  const { prisma } = await import("../../server/src/lib/prisma.js");
+  const send = (method: string, path: string, headers: Record<string, string>, body?: unknown) =>
+    fetch(baseUrl + path, {
+      method,
+      headers: { "content-type": "application/json", ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  const exchange = (code: string, verifier: string) => send("POST", "/shop/auth/app-exchange", {}, { code, verifier });
+
+  const customer = await prisma.shopCustomer.create({
+    data: { name: "Social Shopper", email: "social-app@example.com", googleId: "test-google-id", passwordHash: "" },
+  });
+  const verifier = "a-long-random-secret-that-only-the-app-knows";
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  const code = await issueAppHandoff(customer.id, challenge);
+
+  // Someone who caught only the code, or has the wrong secret, gets nothing.
+  assert.equal((await exchange(code, "some-other-secret-value-of-enough-length")).status, 400);
+  assert.equal((await exchange("not-a-real-code-but-long-enough", verifier)).status, 400);
+
+  const good = await exchange(code, verifier);
+  assert.equal(good.status, 200);
+  const { token } = await good.json();
+  const me = await send("GET", "/shop/account", { authorization: `Bearer ${token}` });
+  assert.equal((await me.json()).customer.name, "Social Shopper");
+
+  assert.equal((await exchange(code, verifier)).status, 400, "a code works only once");
+  // The stored code row is not itself a usable sign-in token.
+  assert.equal((await send("GET", "/shop/account/orders", { authorization: `Bearer ${code}` })).status, 401);
+
+  // The start address refuses a malformed challenge before it reaches Google or Facebook.
+  assert.equal((await send("GET", "/shop/auth/google?app=short", {})).status, 400);
+  const started = await fetch(`${baseUrl}/shop/auth/google?app=${challenge}`, { redirect: "manual" });
+  assert.equal(started.status, 302);
+  assert.match(started.headers.get("set-cookie") ?? "", /inventra_shop_state=[\w-]+\.app\.[\w-]{43};/);
+});

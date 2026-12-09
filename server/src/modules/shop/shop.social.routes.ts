@@ -5,13 +5,21 @@ import { HttpError } from "../../lib/httpError.js";
 import { prisma } from "../../lib/prisma.js";
 import { enforceRateLimit } from "../../lib/rateLimit.js";
 import { route } from "../../lib/route.js";
-import { isOneOf } from "../../lib/validation.js";
-import { findShopCustomer, startShopSession } from "./shop.session.js";
+import { isOneOf, isRecord } from "../../lib/validation.js";
+import {
+  appChallengePattern,
+  findShopCustomer,
+  issueAppHandoff,
+  redeemAppHandoff,
+  startShopSession,
+} from "./shop.session.js";
 import { authorizeUrl, fetchProfile, socialProviders, type SocialProfile, type SocialProvider } from "./shop.social.js";
 
 export const shopSocialRouter = Router();
 
 const stateCookie = "inventra_shop_state";
+/** Where the phone app is sent back to (a fixed address, so this can never redirect anywhere else). */
+const appReturnAddress = "peacelily://auth";
 
 // Lax, not Strict: the browser must send it when Google or Facebook sends the customer back.
 function writeState(response: Response, value: string, maxAgeSeconds: number) {
@@ -65,6 +73,18 @@ async function connectAccount(provider: SocialProvider, profile: SocialProfile, 
   return "connected";
 }
 
+shopSocialRouter.post(
+  "/app-exchange",
+  route(async (request, response) => {
+    enforceRateLimit(response, `shop-app-exchange:${request.ip}`, "Too many attempts. Try again later.");
+    const { code, verifier } = isRecord(request.body) ? request.body : {};
+    const valid = (value: unknown) => typeof value === "string" && value.length >= 20 && value.length <= 200;
+    const token = valid(code) && valid(verifier) ? await redeemAppHandoff(code as string, verifier as string) : null;
+    if (!token) throw new HttpError(400, "That sign-in link has expired. Please try again.");
+    response.json({ token });
+  }),
+);
+
 shopSocialRouter.get(
   "/:provider",
   route(async (request, response) => {
@@ -72,7 +92,15 @@ shopSocialRouter.get(
     const state = randomBytes(24).toString("base64url");
     // "?connect=1" from a signed-in customer adds this login to their account instead of making a new one.
     const customer = request.query.connect ? await findShopCustomer(request) : null;
-    writeState(response, customer ? `${state}.${customer.id}.${signature(provider, state, customer.id)}` : state, 600);
+    // "?app=<challenge>" is the phone app signing in: see the comment in shop.session.ts.
+    const challenge = typeof request.query.app === "string" ? request.query.app : "";
+    if (challenge && !appChallengePattern.test(challenge)) throw new HttpError(400, "Invalid app sign-in request.");
+    const cookie = challenge
+      ? `${state}.app.${challenge}`
+      : customer
+        ? `${state}.${customer.id}.${signature(provider, state, customer.id)}`
+        : state;
+    writeState(response, cookie, 600);
     response.redirect(authorizeUrl(provider, redirectUriOf(request, provider), state));
   }),
 );
@@ -82,14 +110,21 @@ shopSocialRouter.get(
   route(async (request, response) => {
     const provider = providerOf(request);
     enforceRateLimit(response, `shop-social:${request.ip}`, "Too many attempts. Try again later.");
-    const back = (problem?: string) => response.redirect(`/shop${problem ? `?signin=${problem}` : ""}#account`);
     const { code, state } = request.query;
     const cookie = new RegExp(`(?:^|;\\s*)${stateCookie}=([A-Za-z0-9_.-]+)`).exec(request.headers.cookie || "")?.[1];
     const [expected, startedBy, proof] = (cookie ?? "").split(".");
+    const appChallenge = startedBy === "app" && appChallengePattern.test(proof ?? "") ? proof : "";
+    // The phone app is sent back to its own address; everyone else back to the shop page.
+    const back = (problem?: string) =>
+      response.redirect(
+        appChallenge
+          ? `${appReturnAddress}?${problem ? `error=${problem}` : ""}`
+          : `/shop${problem ? `?signin=${problem}` : ""}#account`,
+      );
     // The state proves this browser started the sign-in.
     if (!expected || state !== expected) return back("failed");
-    const connecting = startedBy ? Number(startedBy) : 0;
-    if (startedBy && !sameText(proof ?? "", signature(provider, expected, connecting))) return back("failed");
+    const connecting = startedBy && !appChallenge ? Number(startedBy) : 0;
+    if (connecting && !sameText(proof ?? "", signature(provider, expected, connecting))) return back("failed");
     if (typeof code !== "string" || !code) return back("cancelled");
 
     try {
@@ -101,6 +136,12 @@ shopSocialRouter.get(
       }
       const customer = await accountFor(provider, profile);
       if (!customer) return back("email-used");
+      if (appChallenge) {
+        // No cookie: the app gets a one-time code and swaps it for its token.
+        const handoff = await issueAppHandoff(customer.id, appChallenge);
+        writeState(response, "", 0);
+        return response.redirect(`${appReturnAddress}?code=${handoff}`);
+      }
       await startShopSession(customer.id, response);
     } catch (error) {
       console.error(`${provider} sign-in failed:`, error instanceof Error ? error.message : error);
