@@ -1,5 +1,7 @@
 # Inventra ERP starter
 
+> **Docs:** [Business guide](docs/BUSINESS-GUIDE.md) (what it does, admin and shop flows) · [Developer guide](docs/DEVELOPER-GUIDE.md) (structure, config, database changes, deploy) · [CONTRIBUTING](CONTRIBUTING.md) (code rules)
+
 A responsive inventory-management starter based on `UI.jpeg`, built with React, JavaScript, Vite, a TypeScript Node.js REST API, Prisma, and SQLite.
 
 The Dashboard provides a live overview of stock levels and value, low-stock alerts, sales for the last 14 days, orders awaiting fulfillment, planned production, and active support tickets. It also shows recent orders and support requests, with links into each module.
@@ -48,7 +50,7 @@ npm run db:seed
 npm run dev
 ```
 
-Open the Vite URL printed in the terminal (defaults to port 5178). Vite proxies `/api` requests to the Node API configured by `API_PORT`. The sample products are added only when the database is empty. Change `VITE_PORT` or `API_PORT` in `.env` if either port is already in use.
+Open the Vite URL printed in the terminal (defaults to port 5178). The admin is at `/admin` and the customer shop at `/` or `/shop`. Vite proxies `/api` requests to the Node API configured by `API_PORT`. The sample products are added only when the database is empty. Change `VITE_PORT` or `API_PORT` in `.env` if either port is already in use.
 
 ## REST API
 
