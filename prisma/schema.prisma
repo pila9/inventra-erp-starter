@@ -190,7 +190,12 @@ model ProductImage {
 model ShopCustomer {
   id           Int           @id @default(autoincrement())
   name         String
-  email        String        @unique
+  /// A customer signs in with an email address or a phone number, whichever they chose.
+  email        String?       @unique
+  loginPhone   String?       @unique
+  /// Set for customers who sign in with Google or Facebook. Their passwordHash is empty.
+  googleId     String?       @unique
+  facebookId   String?       @unique
   phone        String        @default("")
   address      String        @default("")
   passwordHash String
@@ -247,4 +252,21 @@ model PaywayPayment {
   qrImage   String
   deeplink  String
   expiresAt DateTime
+}
+
+/// Who signed in and what they changed in the admin. Kept after a user is deleted, so no relation.
+model ActivityLog {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+  userId    Int?
+  userName  String   @default("")
+  userEmail String   @default("")
+  /// SIGN_IN, SIGN_IN_FAILED, SIGN_OUT, ADD, EDIT, DELETE or ACTION.
+  action    String
+  area      String
+  summary   String
+  ip        String   @default("")
+
+  @@index([createdAt])
+  @@index([userEmail])
 }

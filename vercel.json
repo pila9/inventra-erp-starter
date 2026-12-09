@@ -3,9 +3,13 @@
   "outputDirectory": "dist",
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api" },
+    { "source": "/admin", "destination": "/index.html" },
+    { "source": "/admin/(.*)", "destination": "/index.html" },
     { "source": "/shop", "destination": "/shop.html" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/shop/(.*)", "destination": "/shop.html" },
+    { "source": "/(.*)", "destination": "/shop.html" }
   ],
+  "headers": [{ "source": "/admin(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] }],
   "functions": {
     "api/index.ts": {
       "maxDuration": 30

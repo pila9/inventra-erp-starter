@@ -17,6 +17,8 @@ export const authApi = {
 export const productsApi = {
   list: () => api("/products"),
   create: (input) => post("/products", input),
+  photoFromLink: (url) => post("/products/photo-from-link", { url }),
+  importRows: (rows) => post("/products/import", { rows }),
   update: (id, input) => patch(`/products/${id}`, input),
   receive: (id, quantity) => post(`/products/${id}/receipts`, { quantity }),
   recordSale: (id, quantity) => post(`/products/${id}/sales`, { quantity }),
@@ -92,4 +94,11 @@ export const supportApi = {
 export const settingsApi = {
   get: () => api("/settings"),
   update: (input) => patch("/settings", input),
+};
+
+export const activityApi = {
+  list: (filters) => {
+    const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== "" && value != null));
+    return api(`/activity?${query}`);
+  },
 };

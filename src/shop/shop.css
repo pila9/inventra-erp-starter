@@ -484,6 +484,42 @@ select {
   text-align: center;
 }
 
+.social-buttons {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.shop-button.social {
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
+}
+
+.shop-button.social.google {
+  border: 1px solid var(--line);
+  background: #fff;
+  color: #1f1f1f;
+}
+
+.shop-button.social.facebook {
+  background: #1877f2;
+  color: #fff;
+}
+
+.connected-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.or-line {
+  margin: 4px 0 0;
+  text-align: center;
+  color: #7a6a70;
+}
+
 .big-icon {
   margin-bottom: 8px;
   color: var(--brand);

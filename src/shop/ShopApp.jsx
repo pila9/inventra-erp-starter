@@ -88,6 +88,7 @@ export function ShopApp() {
         const afterSignIn = view === "bag" ? (next) => account.setData({ customer: next }) : signedIn;
         return (
           <AccountPage
+            social={catalog.data?.social}
             business={business}
             banks={banks}
             customer={customer}

@@ -14,6 +14,25 @@ export const paymentMethodOf = (notes: string | null) =>
 
 const phonePattern = /^[+\d][\d\s-]{5,29}$/;
 
+/**
+ * One spelling for each phone number, so "012 345 678" and "+855 12 345 678" are the same account.
+ * A number starting with 0 is taken to be Cambodian. Returns "" when it is not a usable number.
+ */
+export function normalizePhone(value: string) {
+  const typed = value.trim();
+  if (!phonePattern.test(typed)) return "";
+  const digits = typed.replace(/\D/g, "");
+  let international = "";
+  if (typed.startsWith("+")) international = digits;
+  else if (digits.startsWith("00")) international = digits.slice(2);
+  else if (digits.startsWith("855")) international = digits;
+  else if (digits.startsWith("0")) international = `855${digits.slice(1)}`;
+  // "+855 012…" is a common way to write it; the 0 is not part of the number.
+  international = international.replace(/^8550/, "855");
+  const long = international.startsWith("855") ? 11 : 8;
+  return international.length >= long && international.length <= 15 ? `+${international}` : "";
+}
+
 /** What a customer may change about themselves. Phone and address may be left empty. */
 export function parseProfile(value: unknown): Parsed<{ name: string; phone: string; address: string }> {
   const { name, phone, address } = isRecord(value) ? value : {};
@@ -31,7 +50,6 @@ export function parseProfile(value: unknown): Parsed<{ name: string; phone: stri
 export function parseShopOrder(value: unknown): Parsed<SalesOrderInput> {
   const order = parseSalesOrder(value);
   if (typeof order === "string") return order;
-  if (!order.email) return "Enter your email address so you can track the order.";
   if (order.items.length > maxShopItems) return `An online order can have up to ${maxShopItems} products.`;
   if (order.items.some((item) => item.quantity > maxShopQuantity)) {
     return `You can order up to ${maxShopQuantity} of each product online. Contact us for larger orders.`;
@@ -52,20 +70,40 @@ export function parseShopOrder(value: unknown): Parsed<SalesOrderInput> {
   ]
     .filter(Boolean)
     .join("\n");
-  return { ...order, notes, email: order.email.toLowerCase() };
+  return { ...order, notes, email: order.email?.toLowerCase() ?? null };
 }
 
 export const minShopPasswordLength = 8;
 
-export function parseRegistration(value: unknown): Parsed<{ name: string; email: string; password: string }> {
-  const { name, email, password } = isRecord(value) ? value : {};
+type Registration = {
+  name: string;
+  password: string;
+  email: string | null;
+  loginPhone: string | null;
+  phone: string;
+};
+
+export function parseRegistration(value: unknown): Parsed<Registration> {
+  const { name, email, phone, password } = isRecord(value) ? value : {};
   if (typeof name !== "string" || !name.trim()) return "Your name is required.";
   if (name.trim().length > 120) return "Your name must be 120 characters or fewer.";
-  if (typeof email !== "string" || !isEmail(email.trim())) return "Enter a valid email address.";
+  const typedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+  const typedPhone = typeof phone === "string" ? phone.trim() : "";
+  if (!typedEmail && !typedPhone) return "Enter your phone number or email address.";
+  if (typedEmail && !isEmail(typedEmail)) return "Enter a valid email address.";
+  const loginPhone = typedEmail ? "" : normalizePhone(typedPhone);
+  if (!typedEmail && !loginPhone) return "Enter a valid phone number, for example 012 345 678.";
   if (typeof password !== "string" || password.length < minShopPasswordLength || password.length > 128) {
     return `Password must be between ${minShopPasswordLength} and 128 characters.`;
   }
-  return { name: name.trim(), email: email.trim().toLowerCase(), password };
+  return {
+    name: name.trim(),
+    password,
+    email: typedEmail || null,
+    loginPhone: loginPhone || null,
+    // Also kept as the contact number, so checkout is already filled in.
+    phone: loginPhone ? typedPhone : "",
+  };
 }
 
 export function parsePaymentRef(value: unknown): Parsed<{ paymentRef: string }> {

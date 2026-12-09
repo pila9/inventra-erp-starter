@@ -14,6 +14,14 @@ export const config = {
   },
   minSetupSecretLength: 32,
   /** ABA PayWay keys, or null when not set up. The sandbox takes no real money. */
+  /** Keys for "Continue with Google / Facebook", or null when that way to sign in is not set up. */
+  social(provider: "google" | "facebook") {
+    const [id, secret] =
+      provider === "google"
+        ? [process.env.GOOGLE_CLIENT_ID, process.env.GOOGLE_CLIENT_SECRET]
+        : [process.env.FACEBOOK_APP_ID, process.env.FACEBOOK_APP_SECRET];
+    return id?.trim() && secret?.trim() ? { id: id.trim(), secret: secret.trim() } : null;
+  },
   get payway() {
     const merchantId = process.env.PAYWAY_MERCHANT_ID?.trim();
     const apiKey = process.env.PAYWAY_API_KEY?.trim();

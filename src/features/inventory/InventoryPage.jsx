@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Download, Images, Package, Plus, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, FileSpreadsheet, Images, Package, Plus, Trash2, X } from "lucide-react";
 import { SearchField, SelectFilter } from "../../components/Controls.jsx";
 import { EmptyState, ErrorState, Footnote, LoadingState } from "../../components/Feedback.jsx";
 import { PageHeading } from "../../components/Page.jsx";
 import { downloadCsv } from "../../utils/csv.js";
 import { localDateString } from "../../utils/date.js";
+import { ImportModal } from "./ImportModal.jsx";
+import { PhotoViewer } from "./PhotoViewer.jsx";
 import { ProductFormModal } from "./ProductFormModal.jsx";
 import { ProductTable } from "./ProductTable.jsx";
 import { SlidesModal } from "./SlidesModal.jsx";
@@ -77,6 +79,9 @@ export function InventoryPage({ inventory, defaultThreshold }) {
         <button className="secondary-button" type="button" onClick={exportCsv} disabled={!filtered.length}>
           <Download size={15} /> Export CSV
         </button>
+        <button className="secondary-button" type="button" onClick={() => setDialog({ type: "import" })}>
+          <FileSpreadsheet size={15} /> Import Excel
+        </button>
         <button className="secondary-button" type="button" onClick={() => setDialog({ type: "slides" })}>
           <Images size={15} /> Shop slides
         </button>
@@ -100,6 +105,7 @@ export function InventoryPage({ inventory, defaultThreshold }) {
             onReceive={open("receipt")}
             onAddColor={open("color")}
             onEdit={open("edit")}
+            onViewPhoto={open("photo")}
             onDelete={inventory.deleteProduct}
           />
           {!loading && !error && pageItems.length === 0 && (
@@ -155,6 +161,8 @@ export function InventoryPage({ inventory, defaultThreshold }) {
       </div>
       <Footnote>Inventory changes are saved to your database.</Footnote>
 
+      {dialog?.type === "photo" && <PhotoViewer product={dialog.product} onEdit={open("edit")} onClose={close} />}
+      {dialog?.type === "import" && <ImportModal onClose={close} onDone={inventory.refresh} />}
       {dialog?.type === "slides" && <SlidesModal onClose={close} />}
       {["add", "color", "edit"].includes(dialog?.type) && (
         <ProductFormModal

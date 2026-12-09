@@ -106,7 +106,7 @@ export function CartPage({ products, cart, customer, khqr, banks, payway, onPlac
       <form className="shop-panel shop-form" onSubmit={submit}>
         <h2>Your details</h2>
         <p>
-          Ordering as <b>{customer.name}</b> ({customer.email})
+          Ordering as <b>{customer.name}</b> ({customer.email || customer.loginPhone || customer.social})
         </p>
         <label>
           Phone number

@@ -5,7 +5,7 @@ import { canAccess, modules } from "../config/modules.js";
 export function Sidebar({ user, currentView, businessName, onNavigate }) {
   return (
     <aside className="sidebar">
-      <a className="brand" href="/" aria-label="Inventra home">
+      <a className="brand" href="/admin" aria-label="Inventra home">
         <span className="brand-mark">
           <Boxes size={21} />
         </span>
