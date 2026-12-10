@@ -26,6 +26,16 @@ class _ProductScreenState extends State<ProductScreen> {
     return null;
   }
 
+  /// Go to the bag to check out.
+  void _buy() {
+    // The snackbar can outlive this screen; then there is nothing to close.
+    if (mounted) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+    widget.state.showBag();
+  }
+
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
@@ -110,17 +120,43 @@ class _ProductScreenState extends State<ProductScreen> {
                     style: TextStyle(fontWeight: FontWeight.w600),
                   )
                 else
-                  FilledButton.icon(
-                    icon: const Icon(Icons.shopping_bag_outlined),
-                    label: const Text('Add to bag'),
-                    onPressed: () {
-                      widget.state.addToBag(chosen);
-                      ScaffoldMessenger.of(context)
-                        ..hideCurrentSnackBar()
-                        ..showSnackBar(
-                          const SnackBar(content: Text('Added to your bag')),
-                        );
-                    },
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.add_shopping_cart),
+                          label: const Text('Add to bag'),
+                          onPressed: () {
+                            widget.state.addToBag(chosen);
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                SnackBar(
+                                  content: const Text('Added to your bag'),
+                                  action: SnackBarAction(
+                                    label: 'Buy now',
+                                    onPressed: _buy,
+                                  ),
+                                ),
+                              );
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton.icon(
+                          icon: const Icon(Icons.bolt),
+                          label: const Text('Buy now'),
+                          onPressed: () {
+                            // Already in the bag from "Add to bag"? Do not add it twice.
+                            if ((widget.state.bag[chosen.id] ?? 0) == 0) {
+                              widget.state.addToBag(chosen);
+                            }
+                            _buy();
+                          },
+                        ),
+                      ),
+                    ],
                   ),
               ],
             ),

@@ -40,7 +40,21 @@ class _RootScreenState extends State<RootScreen> {
   @override
   void initState() {
     super.initState();
+    widget.state.addListener(_changeTab);
     widget.state.start();
+  }
+
+  @override
+  void dispose() {
+    widget.state.removeListener(_changeTab);
+    super.dispose();
+  }
+
+  void _changeTab() {
+    final tab = widget.state.goToTab;
+    if (tab == null) return;
+    widget.state.goToTab = null;
+    setState(() => _tab = tab);
   }
 
   void _openShop([String section = '']) => setState(() {
