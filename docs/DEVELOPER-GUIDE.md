@@ -286,8 +286,7 @@ script that uses `hashPassword` from `lib/password.ts`, then delete that user's 
 ## 14. Known gaps (good next tasks)
 
 - No SMS or email verification, and no forgot-password for shop customers or staff.
-- Phone app (section 15): no ABA PayWay or bank-transfer receipt screens, no app
-  icon or splash screen, and it is not in the App Store or Google Play (needs Apple and Google developer accounts).
+- Phone app (section 15): no ABA PayWay or bank-transfer receipt screens, and it is not in the App Store or Google Play (needs Apple and Google developer accounts).
 - Facebook app is unpublished (needs privacy-policy and data-deletion pages, then Meta review); Google consent
   screen is in Testing mode until published.
 - ABA PayWay is sandbox-only until production credentials are received; a full PayWay payment is unproven.
@@ -316,6 +315,17 @@ flutter run --dart-define=API_URL=http://10.0.2.2:3002       # Android emulator 
 flutter run                                                  # uses the live shop
 flutter test && flutter analyze                              # checks
 ```
+
+**Icon and splash screen.** The pictures (a white flower on the shop's rose color) are drawn by code, not edited by
+hand. To change them, edit `app/tool/generate_icons_test.dart`, then:
+
+```bash
+cd app && flutter test tool/generate_icons_test.dart && dart run flutter_launcher_icons && dart run flutter_native_splash:create
+```
+
+iOS keeps the old launch screen on phones that already have the app: delete and reinstall the app to see a change.
+Use `flutter run -d <device id>` (see `flutter devices`): plain `flutter run` waits for a number to be typed and blocks
+other Flutter commands until it is answered.
 
 Notes: the default `API_URL` is the live shop, so a plain `flutter run` creates **real** orders. Plain `http://` is only
 for the local test server; the live shop is `https`. App changes do not deploy anything: a release build for the
