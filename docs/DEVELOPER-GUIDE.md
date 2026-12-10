@@ -286,7 +286,7 @@ script that uses `hashPassword` from `lib/password.ts`, then delete that user's 
 ## 14. Known gaps (good next tasks)
 
 - No SMS or email verification, and no forgot-password for shop customers or staff.
-- Phone app (section 15): no ABA PayWay or bank-transfer receipt screens, and it is not in the App Store or Google Play (needs Apple and Google developer accounts).
+- Phone app (section 15): it is not in the App Store or Google Play (needs Apple and Google developer accounts).
 - Facebook app is unpublished (needs privacy-policy and data-deletion pages, then Meta review); Google consent
   screen is in Testing mode until published.
 - ABA PayWay is sandbox-only until production credentials are received; a full PayWay payment is unproven.
@@ -315,6 +315,11 @@ flutter run --dart-define=API_URL=http://10.0.2.2:3002       # Android emulator 
 flutter run                                                  # uses the live shop
 flutter test && flutter analyze                              # checks
 ```
+
+**Payments, refunds and contact.** The app has the same ways to pay as the website: cash on delivery, ABA PayWay
+(QR plus "Open ABA Mobile", checked every 5 seconds), bank transfer (account details, copy button, "I have paid"),
+and KHQR. Widgets are in `app/lib/payment_widgets.dart`. "My orders" shows payment problems, refunds, "Ask for a
+refund", and the Account page has change password (not for Google/Facebook accounts) and a Contact screen with chat links.
 
 **Icon and splash screen.** The pictures (a white flower on the shop's rose color) are drawn by code, not edited by
 hand. To change them, edit `app/tool/generate_icons_test.dart`, then:

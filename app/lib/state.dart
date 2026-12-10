@@ -113,16 +113,18 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<String> placeOrder({
+  Future<PlacedOrder> placeOrder({
     required String phone,
     required String address,
     required String payment,
+    String notes = '',
   }) async {
-    final number = await api.placeOrder(
+    final placed = await api.placeOrder(
       quantities: Map.of(bag),
       phone: phone,
       address: address,
       payment: payment,
+      notes: notes,
     );
     bag.clear();
     // The server remembers the delivery details for next time.
@@ -132,8 +134,9 @@ class AppState extends ChangeNotifier {
       phone: phone,
       address: address,
       loginPhone: customer!.loginPhone,
+      social: customer!.social,
     );
     notifyListeners();
-    return number;
+    return placed;
   }
 }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'contact_screen.dart';
 import 'product_screen.dart';
 import 'state.dart';
 import 'theme.dart';
@@ -74,6 +75,16 @@ class HomeScreen extends StatelessWidget {
             child: TextButton(
               onPressed: () => onOpenShop(),
               child: const Text('See everything'),
+            ),
+          ),
+          Center(
+            child: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ContactScreen(state: state),
+                ),
+              ),
+              child: const Text('Contact us'),
             ),
           ),
           const SizedBox(height: 12),
