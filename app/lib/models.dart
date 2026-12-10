@@ -87,6 +87,21 @@ List<ShopItem> groupProducts(List<Variant> products) {
       .toList();
 }
 
+class BankAccount {
+  BankAccount(this.bank, this.accountName, this.accountNumber, this.demo);
+  final String bank;
+  final String accountName;
+  final String accountNumber;
+  final bool demo;
+
+  factory BankAccount.fromJson(Map<String, dynamic> json) => BankAccount(
+    json['bank'] as String,
+    (json['accountName'] ?? '') as String,
+    (json['accountNumber'] ?? '') as String,
+    json['demo'] == true,
+  );
+}
+
 class Catalog {
   Catalog({
     required this.items,
@@ -96,7 +111,12 @@ class Catalog {
     required this.email,
     required this.hasKhqr,
     required this.khqrUrl,
+    required this.khqrName,
     required this.banks,
+    this.payway = false,
+    this.paywayTest = false,
+    this.demo = false,
+    this.chat = const {},
     this.google = false,
     this.facebook = false,
   });
@@ -108,7 +128,16 @@ class Catalog {
   final String email;
   final bool hasKhqr;
   final String? khqrUrl;
-  final List<String> banks;
+  final String khqrName;
+  final List<BankAccount> banks;
+  final bool payway;
+  final bool paywayTest;
+
+  /// True on a demo shop: customers are told not to send real money.
+  final bool demo;
+
+  /// Chat links set in the admin Settings: telegram, whatsapp, facebook.
+  final Map<String, String> chat;
   final bool google;
   final bool facebook;
 
@@ -122,7 +151,20 @@ class Catalog {
     return seen;
   }
 
-  List<String> get paymentMethods => ['Cash on delivery', if (hasKhqr) 'KHQR'];
+  List<String> get paymentMethods => [
+    'Cash on delivery',
+    if (payway) 'ABA PayWay',
+    for (final b in banks) b.bank,
+    if (hasKhqr) 'KHQR',
+  ];
+
+  /// What the customer sees in the payment list.
+  static String paymentLabel(String method) => switch (method) {
+    'ABA PayWay' => 'ABA PayWay (confirmed automatically)',
+    'KHQR' => 'KHQR (scan to pay)',
+    'ABA' || 'Wing' || 'ACLEDA' => '$method bank transfer',
+    _ => method,
+  };
 
   factory Catalog.fromJson(Map<String, dynamic> json) {
     final business = (json['business'] ?? {}) as Map<String, dynamic>;
@@ -142,12 +184,19 @@ class Catalog {
       email: (business['email'] ?? '') as String,
       hasKhqr: khqr != null,
       khqrUrl: khqr?['imageUrl'] as String?,
-      google:
-          ((json['social'] ?? {}) as Map<String, dynamic>)['google'] == true,
-      facebook:
-          ((json['social'] ?? {}) as Map<String, dynamic>)['facebook'] == true,
+      khqrName: (khqr?['name'] ?? '') as String,
+      demo: khqr?['demo'] == true,
+      payway: json['payway'] != null,
+      paywayTest: (json['payway'] as Map?)?['test'] == true,
+      chat: {
+        for (final key in const ['telegram', 'whatsapp', 'facebook'])
+          if (((business[key] ?? '') as String).isNotEmpty)
+            key: business[key] as String,
+      },
+      google: (json['social'] as Map?)?['google'] == true,
+      facebook: (json['social'] as Map?)?['facebook'] == true,
       banks: ((json['banks'] ?? []) as List)
-          .map((b) => (b as Map<String, dynamic>)['bank'] as String)
+          .map((b) => BankAccount.fromJson(b as Map<String, dynamic>))
           .toList(),
     );
   }
@@ -160,8 +209,11 @@ class Customer {
     required this.phone,
     required this.address,
     this.loginPhone,
+    this.social,
   });
 
+  /// "Google" or "Facebook" when the customer has no password.
+  final String? social;
   final String name;
   final String email;
   final String phone;
@@ -174,6 +226,7 @@ class Customer {
     phone: (json['phone'] ?? '') as String,
     address: (json['address'] ?? '') as String,
     loginPhone: json['loginPhone'] as String?,
+    social: json['social'] as String?,
   );
 }
 
@@ -185,8 +238,32 @@ class OrderLine {
   final String? imageUrl;
 }
 
+class Refund {
+  Refund(this.amount, this.date, this.note);
+  final double amount;
+  final DateTime date;
+  final String note;
+}
+
+class PlacedOrder {
+  PlacedOrder(this.id, this.number, this.total, this.payment);
+  final int id;
+  final String number;
+  final double total;
+  final String payment;
+}
+
+class PaywayQr {
+  PaywayQr(this.image, this.deeplink, this.expiresAt, this.test);
+  final String image; // data:image/...;base64,...
+  final String deeplink;
+  final DateTime expiresAt;
+  final bool test;
+}
+
 class Order {
   Order({
+    this.id = 0,
     required this.number,
     required this.status,
     required this.createdAt,
@@ -194,8 +271,25 @@ class Order {
     required this.paid,
     required this.payMethod,
     required this.lines,
+    this.paymentRef = '',
+    this.paymentIssue = '',
+    this.refundRequest = '',
+    this.refundReply = '',
+    this.refund,
+    this.canSendPaymentRef = false,
+    this.canPayWithPayway = false,
+    this.canRequestRefund = false,
   });
 
+  final int id;
+  final String paymentRef;
+  final String paymentIssue;
+  final String refundRequest;
+  final String refundReply;
+  final Refund? refund;
+  final bool canSendPaymentRef;
+  final bool canPayWithPayway;
+  final bool canRequestRefund;
   final String number;
   final String status;
   final DateTime createdAt;
@@ -214,6 +308,21 @@ class Order {
       status;
 
   factory Order.fromJson(Map<String, dynamic> json) => Order(
+    id: json['id'] as int? ?? 0,
+    paymentRef: (json['paymentRef'] ?? '') as String,
+    paymentIssue: (json['paymentIssue'] ?? '') as String,
+    refundRequest: (json['refundRequest'] ?? '') as String,
+    refundReply: (json['refundReply'] ?? '') as String,
+    refund: json['refund'] == null
+        ? null
+        : Refund(
+            ((json['refund'] as Map)['amount'] as num).toDouble(),
+            DateTime.parse((json['refund'] as Map)['date'] as String).toLocal(),
+            ((json['refund'] as Map)['note'] ?? '') as String,
+          ),
+    canSendPaymentRef: json['canSendPaymentRef'] == true,
+    canPayWithPayway: json['canPayWithPayway'] == true,
+    canRequestRefund: json['canRequestRefund'] == true,
     number: json['orderNumber'] as String,
     status: json['status'] as String,
     createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),

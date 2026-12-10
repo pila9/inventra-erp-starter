@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 import 'models.dart';
+import 'payment_widgets.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -28,12 +29,14 @@ class _BagScreenState extends State<BagScreen> {
   String _payment = 'Cash on delivery';
   bool _saving = false;
   String? _error;
-  String? _placed; // order number after checkout
+  final _notes = TextEditingController();
+  PlacedOrder? _placed; // after checkout
 
   @override
   void dispose() {
     _phone.dispose();
     _address.dispose();
+    _notes.dispose();
     super.dispose();
   }
 
@@ -44,12 +47,14 @@ class _BagScreenState extends State<BagScreen> {
       _error = null;
     });
     try {
-      final number = await widget.state.placeOrder(
+      final placed = await widget.state.placeOrder(
         phone: _phone.text.trim(),
         address: _address.text.trim(),
         payment: _payment,
+        notes: _notes.text.trim(),
       );
-      setState(() => _placed = number);
+      _notes.clear();
+      setState(() => _placed = placed);
     } on ApiError catch (error) {
       setState(() => _error = error.message);
     } finally {
@@ -63,9 +68,8 @@ class _BagScreenState extends State<BagScreen> {
     final catalog = state.catalog;
     if (_placed != null) {
       return _Placed(
-        number: _placed!,
-        payment: _payment,
-        catalog: catalog,
+        order: _placed!,
+        state: state,
         onDone: () => setState(() => _placed = null),
         onBrowse: widget.onBrowse,
       );
@@ -183,7 +187,10 @@ class _BagScreenState extends State<BagScreen> {
                   items: [
                     for (final m
                         in catalog?.paymentMethods ?? ['Cash on delivery'])
-                      DropdownMenuItem(value: m, child: Text(m)),
+                      DropdownMenuItem(
+                        value: m,
+                        child: Text(Catalog.paymentLabel(m)),
+                      ),
                   ],
                   onChanged: (v) =>
                       setState(() => _payment = v ?? 'Cash on delivery'),
@@ -196,6 +203,23 @@ class _BagScreenState extends State<BagScreen> {
                       style: TextStyle(fontSize: 12),
                     ),
                   ),
+                if (catalog?.banks.any((a) => a.bank == _payment) == true)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text(
+                      'The account number appears after you place the order.',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _notes,
+                  maxLines: 2,
+                  maxLength: 400,
+                  decoration: const InputDecoration(
+                    labelText: 'Note (optional)',
+                  ),
+                ),
                 if (_error != null) ErrorText(_error!),
                 const SizedBox(height: 16),
                 FilledButton(
@@ -288,20 +312,23 @@ class _Line extends StatelessWidget {
 
 class _Placed extends StatelessWidget {
   const _Placed({
-    required this.number,
-    required this.payment,
-    required this.catalog,
+    required this.order,
+    required this.state,
     required this.onDone,
     required this.onBrowse,
   });
-  final String number;
-  final String payment;
-  final Catalog? catalog;
+  final PlacedOrder order;
+  final AppState state;
   final VoidCallback onDone;
   final VoidCallback onBrowse;
 
   @override
   Widget build(BuildContext context) {
+    final catalog = state.catalog;
+    final account = catalog?.banks
+        .where((a) => a.bank == order.payment)
+        .firstOrNull;
+    final paysByBank = account != null || order.payment == 'KHQR';
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -313,25 +340,37 @@ class _Placed extends StatelessWidget {
           style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
-        Text('Your order $number is received.', textAlign: TextAlign.center),
-        if (payment == 'KHQR' && catalog?.khqrUrl != null) ...[
-          const SizedBox(height: 16),
-          const Text(
-            'Scan to pay with your bank app:',
-            textAlign: TextAlign.center,
+        Text(
+          'Your order ${order.number} is received, for ${money(order.total)}.',
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 16),
+        if (order.payment == 'KHQR' && catalog?.khqrUrl != null)
+          KhqrBox(
+            catalog: catalog!,
+            amount: order.total,
+            orderNumber: order.number,
           ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 280,
-            child: ShopImage(catalog!.khqrUrl, fit: BoxFit.contain),
+        if (account != null)
+          BankBox(
+            account: account,
+            amount: order.total,
+            orderNumber: order.number,
           ),
-        ] else
+        if (order.payment == 'ABA PayWay')
+          PaywayBox(api: state.api, orderId: order.id),
+        if (paysByBank)
           const Padding(
             padding: EdgeInsets.only(top: 12),
             child: Text(
-              'Pay when it arrives. We will call you to arrange delivery.',
+              'After you pay, open Account, then My orders, and enter the transaction number.',
               textAlign: TextAlign.center,
             ),
+          )
+        else if (order.payment == 'Cash on delivery')
+          const Text(
+            'Pay when it arrives. We will call you to arrange delivery.',
+            textAlign: TextAlign.center,
           ),
         const SizedBox(height: 24),
         FilledButton(

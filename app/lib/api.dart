@@ -188,22 +188,81 @@ class ShopApi {
     return data.map((o) => Order.fromJson(o as Map<String, dynamic>)).toList();
   }
 
-  /// Returns the order number.
-  Future<String> placeOrder({
+  Future<PlacedOrder> placeOrder({
     required Map<int, int> quantities,
     required String phone,
     required String address,
     required String payment,
+    String notes = '',
   }) async {
     final data = await _send('POST', '/shop/orders', {
       'phone': phone,
       'address': address,
       'payment': payment,
+      'notes': notes,
       'items': [
         for (final e in quantities.entries)
           {'productId': e.key, 'quantity': e.value},
       ],
     }) as Map<String, dynamic>;
-    return data['orderNumber'] as String;
+    return PlacedOrder(
+      data['id'] as int,
+      data['orderNumber'] as String,
+      (data['totalAmount'] as num).toDouble(),
+      payment,
+    );
   }
+
+  /// A new ABA PayWay QR code for an order.
+  Future<PaywayQr> paywayQr(int orderId) async {
+    final data = await _send(
+      'POST',
+      '/shop/account/orders/$orderId/payway',
+    ) as Map<String, dynamic>;
+    return PaywayQr(
+      data['qrImage'] as String,
+      (data['deeplink'] ?? '') as String,
+      DateTime.parse(data['expiresAt'] as String),
+      data['test'] == true,
+    );
+  }
+
+  /// True once the bank has confirmed the payment.
+  Future<bool> paywayPaid(int orderId) async {
+    final data = await _send(
+      'POST',
+      '/shop/account/orders/$orderId/payway/check',
+    ) as Map<String, dynamic>;
+    return data['paid'] == true;
+  }
+
+  Future<void> paymentSent(int orderId, String paymentRef) => _send(
+    'POST',
+    '/shop/account/orders/$orderId/payment-sent',
+    {'paymentRef': paymentRef},
+  );
+
+  Future<void> requestRefund(int orderId, String message) => _send(
+    'POST',
+    '/shop/account/orders/$orderId/refund-request',
+    {'message': message},
+  );
+
+  Future<void> changePassword(String current, String next) => _send(
+    'POST',
+    '/shop/account/password',
+    {'currentPassword': current, 'newPassword': next},
+  );
+
+  Future<void> sendMessage({
+    required String name,
+    required String email,
+    required String subject,
+    required String message,
+  }) => _send('POST', '/shop/messages', {
+    'name': name,
+    'email': email,
+    'subject': subject,
+    'message': message,
+  });
 }

@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 import 'models.dart';
+import 'contact_screen.dart';
+import 'payment_widgets.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -287,6 +289,7 @@ class _ProfileState extends State<Profile> {
                       }
                       if (snapshot.hasError) {
                         return ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
                           children: [
                             Padding(
                               padding: const EdgeInsets.all(24),
@@ -298,6 +301,7 @@ class _ProfileState extends State<Profile> {
                       final orders = snapshot.data!;
                       if (orders.isEmpty) {
                         return ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
                           children: const [
                             Padding(
                               padding: EdgeInsets.all(32),
@@ -307,9 +311,20 @@ class _ProfileState extends State<Profile> {
                         );
                       }
                       return ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.all(16),
                         children: [
-                          for (final o in orders) _OrderCard(order: o),
+                          for (final o in orders)
+                            _OrderCard(
+                              order: o,
+                              state: widget.state,
+                              onChanged: () async {
+                                setState(
+                                  () => _orders = widget.state.api.orders(),
+                                );
+                                await _orders;
+                              },
+                            ),
                         ],
                       );
                     },
@@ -346,6 +361,19 @@ class _ProfileState extends State<Profile> {
                       onPressed: _saving ? null : _save,
                       child: Text(_saving ? 'Saving…' : 'Save details'),
                     ),
+                    if (c.social == null) ...[
+                      const Divider(height: 40),
+                      ChangePasswordForm(api: widget.state.api),
+                    ],
+                    const Divider(height: 40),
+                    OutlinedButton(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => ContactScreen(state: widget.state),
+                        ),
+                      ),
+                      child: const Text('Contact us'),
+                    ),
                   ],
                 ),
               ],
@@ -358,8 +386,36 @@ class _ProfileState extends State<Profile> {
 }
 
 class _OrderCard extends StatelessWidget {
-  const _OrderCard({required this.order});
+  const _OrderCard({
+    required this.order,
+    required this.state,
+    required this.onChanged,
+  });
   final Order order;
+  final AppState state;
+  final Future<void> Function() onChanged;
+
+  Widget _alert(String title, String body, {bool chat = false}) => Container(
+    width: double.infinity,
+    margin: const EdgeInsets.only(top: 8),
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFFF4D6),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+        if (body.isNotEmpty) Text(body),
+        if (chat && (state.catalog?.chat.isNotEmpty ?? false))
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: ChatLinks(state.catalog!.chat),
+          ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -417,9 +473,162 @@ class _OrderCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (order.paid && order.refund == null)
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Chip(
+                  label: Text('Payment received'),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            if (order.paymentIssue.isNotEmpty)
+              _alert(
+                'There is a problem with your payment',
+                '${order.paymentIssue}\nTell us your order number, ${order.number}.',
+                chat: true,
+              ),
+            if (order.refund != null)
+              _alert(
+                'We refunded ${money(order.refund!.amount)}',
+                order.refund!.note,
+              ),
+            if (order.refundRequest.isNotEmpty &&
+                order.refund == null &&
+                order.refundReply.isEmpty)
+              _alert(
+                'We got your refund request',
+                '${order.refundRequest}\nWe will check it and contact you.',
+                chat: true,
+              ),
+            if (order.refundReply.isNotEmpty && order.refund == null)
+              _alert(
+                'We could not give a refund',
+                order.refundReply,
+                chat: true,
+              ),
+            if (order.paymentRef.isNotEmpty &&
+                !order.paid &&
+                order.refund == null &&
+                order.paymentIssue.isEmpty)
+              _alert(
+                'We are checking your payment',
+                'Transaction number: ${order.paymentRef}',
+              ),
+            if (order.canSendPaymentRef && state.catalog != null)
+              ExpansionTile(
+                key: ValueKey('${order.paymentRef}|${order.paymentIssue}'),
+                initiallyExpanded: order.paymentRef.isEmpty,
+                tilePadding: EdgeInsets.zero,
+                title: Text(
+                  order.paymentRef.isNotEmpty
+                      ? 'Payment details'
+                      : 'How to pay',
+                ),
+                children: [
+                  if (order.payMethod == 'KHQR' && state.catalog!.hasKhqr)
+                    KhqrBox(
+                      catalog: state.catalog!,
+                      amount: order.total,
+                      orderNumber: order.number,
+                    ),
+                  for (final account in state.catalog!.banks.where(
+                    (b) => b.bank == order.payMethod,
+                  ))
+                    BankBox(
+                      account: account,
+                      amount: order.total,
+                      orderNumber: order.number,
+                    ),
+                  PaymentSentForm(
+                    api: state.api,
+                    orderId: order.id,
+                    sent: order.paymentRef.isNotEmpty,
+                    onSent: onChanged,
+                  ),
+                ],
+              ),
+            if (order.canPayWithPayway)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: PaywayBox(
+                  api: state.api,
+                  orderId: order.id,
+                  onPaid: onChanged,
+                ),
+              ),
+            if (order.canRequestRefund)
+              RefundForm(api: state.api, orderId: order.id, onSent: onChanged),
           ],
         ),
       ),
     );
   }
+}
+
+class ChangePasswordForm extends StatefulWidget {
+  const ChangePasswordForm({super.key, required this.api});
+  final ShopApi api;
+
+  @override
+  State<ChangePasswordForm> createState() => _ChangePasswordFormState();
+}
+
+class _ChangePasswordFormState extends State<ChangePasswordForm> {
+  final _current = TextEditingController();
+  final _next = TextEditingController();
+  bool _saving = false;
+  String? _message;
+  bool _failed = false;
+
+  @override
+  void dispose() {
+    _current.dispose();
+    _next.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _saving = true;
+      _message = null;
+    });
+    try {
+      await widget.api.changePassword(_current.text, _next.text);
+      _current.clear();
+      _next.clear();
+      _failed = false;
+      _message = 'Password changed.';
+    } on ApiError catch (error) {
+      _failed = true;
+      _message = error.message;
+    }
+    if (mounted) setState(() => _saving = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const Text(
+        'Change password',
+        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+      ),
+      TextField(
+        controller: _current,
+        obscureText: true,
+        decoration: const InputDecoration(labelText: 'Current password'),
+      ),
+      TextField(
+        controller: _next,
+        obscureText: true,
+        decoration: const InputDecoration(labelText: 'New password'),
+      ),
+      if (_message != null) _failed ? ErrorText(_message!) : Text(_message!),
+      const SizedBox(height: 8),
+      FilledButton(
+        onPressed: _saving ? null : _save,
+        child: Text(_saving ? 'Saving…' : 'Change password'),
+      ),
+    ],
+  );
 }

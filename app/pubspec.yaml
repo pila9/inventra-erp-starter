@@ -39,6 +39,7 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   flutter_web_auth_2: ^6.1.0
   crypto: ^3.0.8
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:
