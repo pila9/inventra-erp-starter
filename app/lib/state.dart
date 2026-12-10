@@ -20,6 +20,14 @@ class AppState extends ChangeNotifier {
 
   static const maxPerProduct = 10;
 
+  /// Set when a screen wants the main tabs to show another tab (2 = bag). The root screen clears it.
+  int? goToTab;
+
+  void showBag() {
+    goToTab = 2;
+    notifyListeners();
+  }
+
   Future<void> start() async {
     await api.loadToken();
     await Future.wait([loadCatalog(), _loadCustomer()]);
