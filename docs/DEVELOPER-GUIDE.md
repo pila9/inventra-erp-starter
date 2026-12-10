@@ -136,6 +136,14 @@ The customer **phone app** cannot use cookies, so it sends `X-Shop-Client: app` 
 is given the same session token in the reply body (`token`). It then sends `Authorization: Bearer <token>` on every
 call. `shopTokenFrom` in `shop.session.ts` accepts either; sign-out and the 30-day expiry work the same for both.
 
+**Google and Facebook in the app** use the phone's secure browser sheet and never put the session token in a web
+address. The app keeps a random secret and sends its SHA-256 (`?app=<challenge>`) to `/api/shop/auth/:provider`. After
+the normal OAuth round trip, the callback redirects to `peacelily://auth?code=<one-time code>`. The app then calls
+`POST /api/shop/auth/app-exchange` with the code and its secret and gets the token. The code lasts 2 minutes, works
+once, and is useless without the secret, so another app that catches the web address gains nothing. It is stored as a
+short row in `ShopSession` (see `issueAppHandoff` and `redeemAppHandoff` in `shop.session.ts`). The Google and Facebook
+console settings do not change: the redirect address is still the server's own `/callback`.
+
 ### Customer sign-in methods
 - **Phone or email + password**: `shop.account.routes.ts`. Phones are normalised to `+855…` by
   `normalizePhone` (`shop.schema.ts`). `ShopCustomer.email` and `loginPhone` are optional but unique.
@@ -278,7 +286,7 @@ script that uses `hashPassword` from `lib/password.ts`, then delete that user's 
 ## 14. Known gaps (good next tasks)
 
 - No SMS or email verification, and no forgot-password for shop customers or staff.
-- Phone app (section 15): no Google or Facebook sign-in yet, no ABA PayWay or bank-transfer receipt screens, no app
+- Phone app (section 15): no ABA PayWay or bank-transfer receipt screens, no app
   icon or splash screen, and it is not in the App Store or Google Play (needs Apple and Google developer accounts).
 - Facebook app is unpublished (needs privacy-policy and data-deletion pages, then Meta review); Google consent
   screen is in Testing mode until published.
@@ -290,7 +298,7 @@ script that uses `hashPassword` from `lib/password.ts`, then delete that user's 
 
 A Flutter app (iPhone and Android) that talks to the same `/api/shop` API as the website. Staff keep one product list
 and one set of orders. It shows the home slides, sections, product pages (color and size), the bag, checkout with
-cash on delivery or KHQR, sign-in or sign-up with phone or email, profile, and order history.
+cash on delivery or KHQR, sign-in or sign-up with phone, email, Google or Facebook, profile, and order history.
 
 | File (`app/lib/`) | Job |
 | --- | --- |

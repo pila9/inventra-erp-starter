@@ -41,6 +41,20 @@ class _SignInFormState extends State<SignInForm> {
     super.dispose();
   }
 
+  Future<void> _social(String provider) async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.state.signInWith(provider);
+    } on ApiError catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() {
@@ -134,6 +148,42 @@ class _SignInFormState extends State<SignInForm> {
                 : (_creating ? 'Create account' : 'Sign in'),
           ),
         ),
+        if (widget.state.catalog?.google == true ||
+            widget.state.catalog?.facebook == true) ...[
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                Expanded(child: Divider()),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: Text('or'),
+                ),
+                Expanded(child: Divider()),
+              ],
+            ),
+          ),
+          if (widget.state.catalog?.google == true)
+            OutlinedButton.icon(
+              onPressed: _saving ? null : () => _social('google'),
+              icon: const Icon(Icons.g_mobiledata, size: 30),
+              label: const Text('Continue with Google'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+            ),
+          if (widget.state.catalog?.facebook == true) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _saving ? null : () => _social('facebook'),
+              icon: const Icon(Icons.facebook, size: 24),
+              label: const Text('Continue with Facebook'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+            ),
+          ],
+        ],
         TextButton(
           onPressed: () => setState(() {
             _creating = !_creating;

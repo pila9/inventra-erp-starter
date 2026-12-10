@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import type { Request, Response } from "express";
 import { config } from "../../config.js";
 import { HttpError } from "../../lib/httpError.js";
@@ -31,13 +31,45 @@ function writeCookie(response: Response, token: string, maxAgeSeconds: number) {
   );
 }
 
-/** Signs the customer in (cookie) and returns the token, so the app can be given it too. */
-export async function startShopSession(customerId: number, response: Response) {
+async function createSession(customerId: number) {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + lifetimeMs);
   await prisma.shopSession.create({ data: { tokenHash: tokenHash(token), customerId, expiresAt } });
+  return token;
+}
+
+/** Signs the customer in (cookie) and returns the token, so the app can be given it too. */
+export async function startShopSession(customerId: number, response: Response) {
+  const token = await createSession(customerId);
   writeCookie(response, token, lifetimeMs / 1000);
   return token;
+}
+
+// Google and Facebook sign-in for the phone app. The app opens the browser with the SHA-256 of a secret it keeps
+// ("challenge"). The browser is sent back to the app with a one-time code, never the session token. The app swaps
+// the code for the token by also showing the secret, so an app that only caught the code is no use.
+// The code is stored as a short-lived row in ShopSession. Its hash is built with ":", which a real token never has,
+// so the row cannot be used as a sign-in token.
+const handoffMs = 2 * 60 * 1000;
+export const appChallengePattern = /^[A-Za-z0-9_-]{43}$/;
+const handoffHash = (code: string, challenge: string) => tokenHash(`app-handoff:${code}:${challenge}`);
+const challengeOf = (verifier: string) => createHash("sha256").update(verifier).digest("base64url");
+
+export async function issueAppHandoff(customerId: number, challenge: string) {
+  const code = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(Date.now() + handoffMs);
+  await prisma.shopSession.create({ data: { tokenHash: handoffHash(code, challenge), customerId, expiresAt } });
+  return code;
+}
+
+/** The real session token for a valid, unused code and its secret; null otherwise. The code works once. */
+export async function redeemAppHandoff(code: string, verifier: string) {
+  const hash = handoffHash(code, challengeOf(verifier));
+  const row = await prisma.shopSession.findUnique({ where: { tokenHash: hash } });
+  if (!row || row.expiresAt <= new Date()) return null;
+  // Two requests with the same code: only the one that deletes the row wins.
+  const { count } = await prisma.shopSession.deleteMany({ where: { id: row.id } });
+  return count ? createSession(row.customerId) : null;
 }
 
 export async function endShopSession(request: Request, response: Response) {

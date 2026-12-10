@@ -1,5 +1,8 @@
 import 'dart:convert';
+import 'dart:math';
 
+import 'package:crypto/crypto.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -116,6 +119,45 @@ class ShopApi {
       if (isEmail) 'email': login else 'phone': login,
       'password': password,
     }).then(_signedIn);
+  }
+
+  /// Google or Facebook sign-in in the phone's own secure browser sheet.
+  /// The browser is sent back with a one-time code; only this app, which keeps the secret [verifier], can swap it
+  /// for a sign-in token. Returns null if the customer closed the sheet.
+  Future<Customer?> socialSignIn(String provider) async {
+    final bytes = List<int>.generate(32, (_) => Random.secure().nextInt(256));
+    final verifier = base64Url.encode(bytes).replaceAll('=', '');
+    final challenge = base64Url
+        .encode(sha256.convert(utf8.encode(verifier)).bytes)
+        .replaceAll('=', '');
+    final String result;
+    try {
+      result = await FlutterWebAuth2.authenticate(
+        url: '$siteUrl/api/shop/auth/$provider?app=$challenge',
+        callbackUrlScheme: 'peacelily',
+      );
+    } catch (_) {
+      return null; // closed or cancelled
+    }
+    final query = Uri.parse(result).queryParameters;
+    final problem = query['error'];
+    if (problem != null) {
+      throw ApiError(
+        const {
+              'cancelled': 'Sign-in was cancelled.',
+              'email-used': 'That email already has a shop account. Sign in with your password instead.',
+            }[problem] ??
+            'Sign-in did not work. Please try again.',
+      );
+    }
+    final code = query['code'];
+    if (code == null) throw ApiError('Sign-in did not work. Please try again.');
+    final data = await _send('POST', '/shop/auth/app-exchange', {
+      'code': code,
+      'verifier': verifier,
+    });
+    await _saveToken((data as Map<String, dynamic>)['token'] as String);
+    return account();
   }
 
   Future<void> logout() async {
