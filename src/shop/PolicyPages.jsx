@@ -39,8 +39,9 @@ export function PrivacyPage({ business }) {
       <h2>Who sees it</h2>
       <p>
         Our staff can see your orders and contact details so they can serve you. We share only what is needed with the
-        delivery company and the payment service you choose (for example ABA PayWay or your bank). Our shop runs on
-        trusted hosting services (Vercel and Neon) that store the data for us.
+        delivery company and the payment service you choose (for example ABA PayWay or your bank). Payment alerts with
+        your name and order total reach our staff through Telegram. Our shop runs on trusted hosting services (Vercel
+        and Neon) that store the data for us.
       </p>
 
       <h2>Cookies</h2>

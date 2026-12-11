@@ -31,6 +31,15 @@ export const config = {
     const baseUrl = URL.canParse(address) ? new URL(address).origin : "https://checkout-sandbox.payway.com.kh";
     return { merchantId, apiKey, baseUrl, sandbox: baseUrl.includes("sandbox") };
   },
+  get telegramBotToken(): string {
+    return process.env.TELEGRAM_BOT_TOKEN?.trim() || "";
+  },
+  /** Where payment alerts go, or null when not set up. */
+  get telegram() {
+    const botToken = this.telegramBotToken;
+    const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
+    return botToken && chatId ? { botToken, chatId } : null;
+  },
   /**
    * Shared accounts behind the sign-in screen's demo buttons (src/config/demoLogins.js).
    * Visitors must not be able to break them. The same switch that hides the buttons unlocks them.
