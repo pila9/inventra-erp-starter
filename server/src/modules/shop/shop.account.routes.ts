@@ -6,6 +6,7 @@ import { hashPassword, verifyPassword } from "../../lib/password.js";
 import { prisma } from "../../lib/prisma.js";
 import { enforceRateLimit, resetRateLimit } from "../../lib/rateLimit.js";
 import { requireId, route, valid } from "../../lib/route.js";
+import { notifyOwner, paymentMessage } from "../../lib/telegram.js";
 import { tokenHash } from "../../lib/session.js";
 import { isRecord } from "../../lib/validation.js";
 import { parseRefundText } from "../orders/orders.schema.js";
@@ -268,6 +269,10 @@ shopAccountRouter.post(
     if (!canSendPaymentRef(order)) throw new HttpError(409, "This order is not waiting for a bank payment.");
     // A new number answers any earlier problem, so staff check again.
     await prisma.salesOrder.update({ where: { id }, data: { paymentRef, paymentIssue: "" } });
+    if (paymentRef !== order.paymentRef) {
+      const title = `💬 Customer says they paid (${paymentMethodOf(order.notes)}). Check your bank.`;
+      await notifyOwner(paymentMessage(title, order, paymentRef));
+    }
     response.status(204).end();
   }),
 );

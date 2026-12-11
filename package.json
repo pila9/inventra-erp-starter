@@ -18,6 +18,7 @@
     "db:push:postgres": "prisma db push --schema=prisma/schema.postgresql.prisma",
     "db:seed": "tsx server/src/seed.ts",
     "db:studio": "prisma studio",
+    "telegram:setup": "tsx server/src/telegramSetup.ts",
     "vercel-build": "prisma generate --schema=prisma/schema.postgresql.prisma && npm run build",
     "lint": "eslint .",
     "format": "prettier --write .",

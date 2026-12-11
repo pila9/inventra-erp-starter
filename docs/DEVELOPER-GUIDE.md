@@ -200,6 +200,7 @@ All variables are read in `server/src/config.ts` (never elsewhere). Copy `.env.e
 | `VITE_SHOW_DEMO_LOGINS` | no | `false` hides demo buttons **and unlocks** the demo accounts. Build-time (`VITE_`), so redeploy after changing |
 | `GOOGLE_CLIENT_ID` / `_SECRET` | no | Enables "Continue with Google" (both required) |
 | `FACEBOOK_APP_ID` / `_SECRET` | no | Enables "Continue with Facebook" (both required) |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | no | Sends a Telegram alert when PayWay confirms a payment or a customer says they paid |
 | `PAYWAY_MERCHANT_ID`, `PAYWAY_API_KEY` | no | Enables ABA PayWay. Without both, the option is hidden |
 | `PAYWAY_BASE_URL` | no | Empty = ABA **sandbox**. Set to the address ABA gives for live payments |
 
@@ -290,6 +291,8 @@ script that uses `hashPassword` from `lib/password.ts`, then delete that user's 
 - Facebook app is unpublished (needs privacy-policy and data-deletion pages, then Meta review); Google consent
   screen is in Testing mode until published.
 - ABA PayWay is sandbox-only until production credentials are received; a full PayWay payment is unproven.
+- PayWay has no callback yet: a payment is noticed (and the Telegram alert sent) when the shop page, app or
+  admin next checks it.
 - Photos are stored in the database (fine for hundreds of products; move to object storage if it grows).
 - Activity log has no retention or export yet.
 
