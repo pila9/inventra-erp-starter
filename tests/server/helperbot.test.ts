@@ -26,7 +26,13 @@ let server: Server;
 let baseUrl = "";
 let cookie = "";
 /** Everything the bot tried to send to Telegram. */
-let sent: { method: string; chat_id?: string | number; text?: string; url?: string }[] = [];
+let sent: {
+  method: string;
+  chat_id?: string | number;
+  text?: string;
+  url?: string;
+  reply_markup?: { keyboard?: { text: string }[][] };
+}[] = [];
 const realFetch = globalThis.fetch;
 
 async function call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
@@ -217,6 +223,7 @@ test("a short word must be a whole word, so 'hi' is not found in 'this'", () => 
 });
 
 test("the starter answers are added once, and each problem also reaches the owner", async () => {
+  await (await import("../../server/src/lib/prisma.js")).prisma.botAnswer.deleteMany();
   const first = await call("POST", "/support/bot/starter", {});
   assert.equal(first.status, 201);
   assert.ok(first.body.added >= 10);
@@ -289,4 +296,42 @@ test("the owner can try a question with /test without creating a ticket or alert
   assert.match(texts[2], /type \/test/);
   assert.ok(sent.every((item) => String(item.chat_id) === OWNER));
   assert.equal(await prisma.supportTicket.count(), tickets);
+});
+
+test("Khmer words find answers, and the start buttons each find their own answer", async () => {
+  const { prisma } = await import("../../server/src/lib/prisma.js");
+  await prisma.botAnswer.deleteMany();
+  assert.ok((await call("POST", "/support/bot/starter", {})).body.added >= 10);
+  const answers = await prisma.botAnswer.findMany({ orderBy: { id: "asc" } });
+  const pick = (text: string) => findAnswer(text, answers)?.keywords.split(",")[0];
+  assert.equal(pick("ទំនិញខូច ខ្ញុំចង់សងលុយវិញ"), "refund");
+  assert.equal(pick("តើដឹកជញ្ជូនប៉ុន្មានថ្ងៃ"), "delivery");
+  assert.equal(pick("ភ្លេចពាក្យសម្ងាត់"), "forgot password");
+  assert.equal(pick("សួស្តី"), "hello");
+  assert.equal(pick("អរគុណ"), "thank you");
+
+  sent = [];
+  await fromCustomer(4242, "/start");
+  const keyboard = sent.find((item) => item.reply_markup)?.reply_markup?.keyboard;
+  assert.ok(keyboard && keyboard.length >= 4, "the greeting comes with buttons");
+  for (const { text } of keyboard.flat()) {
+    const found = findAnswer(text.toLowerCase(), answers);
+    assert.equal(
+      found?.keywords.split(",")[0].toLowerCase(),
+      text.toLowerCase(),
+      `button "${text}" finds its own answer`,
+    );
+  }
+});
+
+test("pressing Add starter answers adds Khmer words to answers staff already have, and keeps their changes", async () => {
+  const { prisma } = await import("../../server/src/lib/prisma.js");
+  await prisma.botAnswer.deleteMany();
+  await prisma.botAnswer.create({ data: { keywords: "delivery, ship", answer: "My own delivery answer." } });
+  const result = (await call("POST", "/support/bot/starter", {})).body;
+  assert.equal(result.updated, 1);
+  const mine = await prisma.botAnswer.findFirstOrThrow({ where: { answer: "My own delivery answer." } });
+  assert.match(mine.keywords, /ដឹកជញ្ជូន/);
+  assert.match(mine.keywords, /^delivery, ship/);
+  assert.equal((await call("POST", "/support/bot/starter", {})).body.updated, 0, "pressing it twice changes nothing");
 });

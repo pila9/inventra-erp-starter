@@ -380,6 +380,10 @@ A second bot, for customers (the first one only sends alerts to the owner). Code
   `{shop}` in an answer come from Settings.
 - The owner's own chat (`TELEGRAM_CHAT_ID`) is never a customer. `/test <question>` from it is a dry run: it shows the
   answer and whether it would alert, without sending or saving anything.
+- `/start` also sends a reply keyboard (first word of up to 10 active answers, two per row). A tap sends that word as a
+  normal message, so it needs no extra webhook setting. A test checks each button finds its own answer. Up to 40 words
+  per answer. `POST /api/support/bot/starter` matches an existing answer by its first word and only appends missing
+  words (Khmer ones live in `helperbot.starter.ts`).
 - Limits: text only; 30 messages per chat per 15 minutes; private chats only.
 - Admin API (Support permission): `GET /api/support/bot`, `POST /api/support/bot/connect`,
   `POST|PATCH|DELETE /api/support/bot/answers`.
