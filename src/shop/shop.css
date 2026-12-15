@@ -1795,3 +1795,175 @@ section > h2 {
   padding: 0 6px;
   font-weight: 600;
 }
+
+/* Chat bubble: bottom right on every shop page. */
+.chat-bubble-button {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+
+.chat-bubble-button:hover {
+  background: var(--brand-dark);
+}
+
+.chat-panel {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: min(360px, calc(100vw - 24px));
+  height: min(520px, calc(100dvh - 36px));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 16px 40px rgb(29 36 48 / 22%);
+}
+
+.chat-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--brand);
+  color: #fff;
+}
+
+.chat-panel-head div {
+  display: grid;
+}
+
+.chat-panel-head span {
+  font-size: 0.78rem;
+  opacity: 0.9;
+}
+
+.chat-panel-head button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+
+.chat-messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  overflow-y: auto;
+  background: #fffaf9;
+}
+
+.chat-line {
+  max-width: 85%;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 14px;
+  font-size: 0.93rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.chat-line.helper {
+  align-self: flex-start;
+  background: var(--brand-soft);
+}
+
+.chat-line.customer {
+  align-self: flex-end;
+  background: var(--brand);
+  color: #fff;
+}
+
+.chat-typing {
+  color: var(--muted);
+}
+
+.chat-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chat-quick button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--brand);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--brand-dark);
+  font: inherit;
+  cursor: pointer;
+}
+
+.chat-handoff {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.chat-handoff p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.chat-handoff input,
+.chat-input input {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: inherit;
+}
+
+.chat-input {
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.chat-input input {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-input button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--brand);
+  color: #fff;
+  cursor: pointer;
+}
+
+.chat-input button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

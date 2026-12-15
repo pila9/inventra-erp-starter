@@ -457,3 +457,93 @@ test("/test shows what the AI would say, without sending anything to customers",
     delete process.env.AI_API_KEY;
   }
 });
+
+const chat = (message: unknown, history?: unknown) => call("POST", "/shop/chat", { message, history });
+
+test("website chat: a keyword answer comes first, with no AI and no alert", async () => {
+  const { prisma } = await import("../../server/src/lib/prisma.js");
+  await prisma.botAnswer.deleteMany();
+  await call("POST", "/support/bot/starter", {});
+  process.env.AI_API_KEY = "ai-test-key";
+  process.env.TELEGRAM_BOT_TOKEN = "alert-test-token";
+  aiCalls.length = 0;
+  sent = [];
+  try {
+    const delivery = await chat("How long is delivery?");
+    assert.equal(delivery.status, 200);
+    assert.match(delivery.body.reply, /we call you to arrange delivery/);
+    assert.equal(delivery.body.handoff, false);
+
+    const problem = await chat("My dress is damaged, I want a refund");
+    assert.match(problem.body.reply, /Ask for a refund/);
+    assert.equal(problem.body.handoff, true, "a problem offers the contact form");
+
+    assert.equal(aiCalls.length, 0, "keywords never need the AI");
+    assert.equal(sent.length, 0, "and nobody is alerted until the customer asks for the team");
+  } finally {
+    delete process.env.AI_API_KEY;
+    delete process.env.TELEGRAM_BOT_TOKEN;
+  }
+});
+
+test("website chat: with no keyword the AI answers with the chat so far, and the owner gets a copy", async () => {
+  process.env.AI_API_KEY = "ai-test-key";
+  process.env.TELEGRAM_BOT_TOKEN = "alert-test-token";
+  aiReply = "Yes, we have face masks in Skincare.";
+  aiCalls.length = 0;
+  sent = [];
+  try {
+    const result = await chat("Do you sell face masks?", [
+      { from: "customer", text: "hi there" },
+      { from: "helper", text: "Hello! How can I help?" },
+    ]);
+    assert.deepEqual(result.body, { reply: aiReply, handoff: false });
+    const sentToAi = (aiCalls[0].body as unknown as { contents: { parts: { text: string }[] }[] }).contents[0].parts[0]
+      .text;
+    assert.match(sentToAi, /Earlier in this chat:\nCustomer: hi there\nHelper: Hello! How can I help\?/);
+    assert.match(sentToAi, /Do you sell face masks\?$/);
+    const copy = sent.find((message) => String(message.chat_id) === OWNER)?.text;
+    assert.match(String(copy), /Website chat: the AI answered/);
+    assert.match(String(copy), /face masks in Skincare/);
+
+    aiReply = "HANDOFF";
+    assert.deepEqual((await chat("I want 500 boxes for a wedding")).body, { reply: null, handoff: true });
+  } finally {
+    delete process.env.AI_API_KEY;
+    delete process.env.TELEGRAM_BOT_TOKEN;
+  }
+});
+
+test("website chat: with the AI off, an unknown question offers the contact form, and the form makes a ticket", async () => {
+  aiCalls.length = 0;
+  assert.deepEqual((await chat("Do you sell face masks?")).body, { reply: null, handoff: true });
+  assert.equal(aiCalls.length, 0);
+  const made = await call("POST", "/shop/messages", {
+    name: "Sokha",
+    phone: "012 345 678",
+    subject: "Website chat",
+    message: "Customer: Do you sell face masks?\nHelper: I am not sure about that one.",
+  });
+  assert.equal(made.status, 201);
+  const { prisma } = await import("../../server/src/lib/prisma.js");
+  const ticket = await prisma.supportTicket.findFirst({ where: { subject: "Website chat" } });
+  assert.match(String(ticket?.description), /Do you sell face masks/);
+});
+
+test("website chat: empty, too long and broken requests are refused with a clear message", async () => {
+  assert.equal((await chat("   ")).status, 400);
+  assert.equal((await chat(42)).status, 400);
+  const long = await chat("a".repeat(501));
+  assert.equal(long.status, 400);
+  assert.match(long.body.error ?? long.body.message, /under 500/);
+  assert.equal((await chat("hello", [{ from: "robot", text: "x" }])).status, 400);
+  assert.equal((await chat("hello", "not a list")).status, 200, "a missing history is simply empty");
+});
+
+test("website chat: one visitor cannot send endless messages", async () => {
+  let refused = 0;
+  for (let index = 0; index < 40; index += 1) {
+    if ((await chat("hello")).status === 429) refused += 1;
+  }
+  assert.ok(refused > 0, "after about 30 messages the visitor must wait");
+});

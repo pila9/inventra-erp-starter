@@ -18,4 +18,5 @@ export const shopApi = {
   updateProfile: (input) => api("/shop/account", { method: "PATCH", body: input }),
   changePassword: (input) => post("/shop/account/password", input),
   message: (input) => post("/shop/messages", input),
+  chat: (input) => post("/shop/chat", input),
 };

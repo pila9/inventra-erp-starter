@@ -390,6 +390,11 @@ A second bot, for customers (the first one only sends alerts to the owner). Code
   shop's own active answers plus Settings contact details, with rules (no promises, reply `HANDOFF` when unsure). A
   `HANDOFF`, a failure or the limit all fall back to the normal hand-off to the owner. Keys go in Vercel env only, read in
   `config.ts`. New table `AiUsage`: run `prisma/neon-ai-update.sql` on Neon before merging.
+- Website chat: `POST /api/shop/chat` (public, in `shop.chat.routes.ts`) takes `{ message, history }` (message up to
+  500 letters, last 6 history lines) and returns `{ reply, handoff }`. `answerWebQuestion` in the helper bot service tries
+  keywords, then the AI (so it shares `AI_DAILY_LIMIT`). `reply: null` means nothing could answer. Limited to 30 per 15
+  minutes per IP. The UI is `src/shop/ChatBubble.jsx`; its hand-off form posts to `/api/shop/messages` (a ticket and a
+  Telegram alert). No database change.
 - Limits: text only; 30 messages per chat per 15 minutes; private chats only.
 - Admin API (Support permission): `GET /api/support/bot`, `POST /api/support/bot/connect`,
   `POST|PATCH|DELETE /api/support/bot/answers`.

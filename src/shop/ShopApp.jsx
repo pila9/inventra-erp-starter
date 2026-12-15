@@ -5,6 +5,7 @@ import { AccountPage } from "./AccountPage.jsx";
 import { CartPage } from "./CartPage.jsx";
 import { groupProducts } from "./catalog.js";
 import { CatalogPage } from "./CatalogPage.jsx";
+import { ChatBubble } from "./ChatBubble.jsx";
 import { ContactPage } from "./ContactPage.jsx";
 import { HomePage } from "./HomePage.jsx";
 import { DeleteDataPage, PrivacyPage } from "./PolicyPages.jsx";
@@ -154,6 +155,7 @@ export function ShopApp() {
       <main className="shop-main">{content()}</main>
       {/* The contact page already shows the chat buttons at the top. */}
       <ShopFooter business={business} khqr={khqr} showChat={view !== "contact"} />
+      <ChatBubble business={business} />
     </>
   );
 }

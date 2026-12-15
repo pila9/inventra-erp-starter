@@ -15,6 +15,7 @@ import { findKhqr } from "../settings/khqr.service.js";
 import { listSlides } from "../slides/slides.service.js";
 import { parseSupportTicket } from "../support/support.schema.js";
 import { shopAccountRouter } from "./shop.account.routes.js";
+import { shopChatRouter } from "./shop.chat.routes.js";
 import { maxShopItems, maxShopQuantity, parseShopOrder, paywayMethod } from "./shop.schema.js";
 import { requireShopCustomer } from "./shop.session.js";
 import { shopSocialRouter } from "./shop.social.routes.js";
@@ -26,6 +27,7 @@ import { shopSocialRouter } from "./shop.social.routes.js";
 export const shopRouter = Router();
 shopRouter.use("/account", shopAccountRouter);
 shopRouter.use("/auth", shopSocialRouter);
+shopRouter.use("/chat", shopChatRouter);
 
 const orderNumber = (id: number) => `SO-${String(id).padStart(5, "0")}`;
 
