@@ -4,29 +4,39 @@ import { useSubmit } from "../hooks/useSubmit.js";
 import { ChatLinks, chatChannels } from "./ChatLinks.jsx";
 import { shopApi } from "./shopApi.js";
 
-const blank = { name: "", email: "", subject: "", message: "" };
+const blank = { name: "", phone: "", telegram: "", email: "", message: "" };
+
+/** "Telegram", "phone" or "email", for the thank-you line. */
+function answerWhere({ phone, telegram, email }) {
+  const ways = [telegram && "Telegram", phone && "phone", email && "email"].filter(Boolean);
+  return ways.length ? ` on ${ways.join(" or ")}` : "";
+}
 
 export function ContactPage({ business }) {
   const { form, setForm, bind } = useForm(blank);
   const { saving, error, run } = useSubmit();
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState("");
 
   const submit = (event) =>
     run(event, async () => {
-      setSent(false);
+      setSent("");
       await shopApi.message(form);
+      setSent(answerWhere(form) || " soon");
       setForm(blank);
-      setSent(true);
     });
 
   return (
     <section className="shop-panel narrow">
-      <h1>Contact {business?.name ?? "us"}</h1>
+      <h1>Need help?</h1>
+      <p className="contact-lead">
+        {chatChannels(business).length > 0
+          ? "The fastest way is to chat with us. Tap a button and send us a message."
+          : "Send us a message. You do not need an email: a phone number or Telegram is enough."}
+      </p>
       {chatChannels(business).length > 0 && (
         <>
-          <p>Chat with us for a quick reply:</p>
           <ChatLinks business={business} />
-          <p className="contact-divider">or send a message</p>
+          <p className="contact-divider">or leave your details and we will message you</p>
         </>
       )}
       <form className="shop-form" onSubmit={submit}>
@@ -34,16 +44,23 @@ export function ContactPage({ business }) {
           Your name
           <input required maxLength="120" autoComplete="name" {...bind("name")} />
         </label>
+        <fieldset className="contact-reach">
+          <legend>How can we reach you? Fill in any one.</legend>
+          <label>
+            Phone number
+            <input type="tel" maxLength="30" autoComplete="tel" placeholder="012 345 678" {...bind("phone")} />
+          </label>
+          <label>
+            Telegram name
+            <input maxLength="60" placeholder="@yourname" {...bind("telegram")} />
+          </label>
+          <label>
+            Email (if you like)
+            <input type="email" maxLength="254" autoComplete="email" {...bind("email")} />
+          </label>
+        </fieldset>
         <label>
-          Email
-          <input required type="email" maxLength="254" autoComplete="email" {...bind("email")} />
-        </label>
-        <label>
-          Subject
-          <input required maxLength="160" {...bind("subject")} />
-        </label>
-        <label>
-          Message
+          How can we help?
           <textarea required maxLength="4000" rows="5" {...bind("message")} />
         </label>
         {error && (
@@ -53,7 +70,7 @@ export function ContactPage({ business }) {
         )}
         {sent && (
           <p className="shop-success" role="status">
-            Message sent. We will reply by email.
+            Thank you! We got your message and will answer{sent}.
           </p>
         )}
         <button className="shop-button" type="submit" disabled={saving}>

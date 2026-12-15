@@ -1,6 +1,7 @@
 import { StatusBadge } from "../../components/Controls.jsx";
 import { supportCategoryLabels, supportStatusLabels } from "../../constants/labels.js";
 import { formatDate, supportTicketNumber } from "../../utils/format.js";
+import { mainContact } from "./contactLinks.js";
 import { PriorityBadge } from "./PriorityBadge.jsx";
 
 export function TicketTable({ tickets, onView }) {
@@ -30,7 +31,7 @@ export function TicketTable({ tickets, onView }) {
               <td data-label="Requester">
                 <div className="support-requester">
                   <b>{ticket.requester}</b>
-                  <small>{ticket.email}</small>
+                  <small>{mainContact(ticket)}</small>
                 </div>
               </td>
               <td data-label="Category">{supportCategoryLabels[ticket.category] || ticket.category}</td>

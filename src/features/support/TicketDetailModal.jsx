@@ -5,6 +5,7 @@ import { FormError } from "../../components/Feedback.jsx";
 import { Modal } from "../../components/Modal.jsx";
 import { supportCategoryLabels, supportStatusLabels } from "../../constants/labels.js";
 import { formatDateTime, supportTicketNumber } from "../../utils/format.js";
+import { contactOptions } from "./contactLinks.js";
 import { PriorityBadge } from "./PriorityBadge.jsx";
 
 export function TicketDetailModal({ ticket, error, onChangeStatus, onReply, onClose }) {
@@ -22,7 +23,7 @@ export function TicketDetailModal({ ticket, error, onChangeStatus, onReply, onCl
     <Modal
       titleId="support-detail-title"
       title={`${supportTicketNumber(ticket.id)} · ${ticket.subject}`}
-      subtitle={`Submitted by ${ticket.requester} · ${ticket.email}`}
+      subtitle={`Submitted by ${ticket.requester}`}
       className="support-modal support-detail-modal"
       onClose={onClose}
     >
@@ -40,6 +41,26 @@ export function TicketDetailModal({ ticket, error, onChangeStatus, onReply, onCl
             </select>
           </label>
         </div>
+        <div className="support-reach-links">
+          <b>Answer {ticket.requester} on:</b>
+          {contactOptions(ticket).map((option) =>
+            option.href ? (
+              <a
+                key={option.key}
+                className={`reach-link ${option.key}`}
+                href={option.href}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {option.label}: {option.text}
+              </a>
+            ) : (
+              <span key={option.key} className="reach-link">
+                {option.label}: {option.text}
+              </span>
+            ),
+          )}
+        </div>
         <div className="support-description">
           <small>
             {supportCategoryLabels[ticket.category] || ticket.category} · {formatDateTime(ticket.createdAt)}
@@ -47,7 +68,7 @@ export function TicketDetailModal({ ticket, error, onChangeStatus, onReply, onCl
           <p>{ticket.description}</p>
         </div>
         <div className="support-replies">
-          <h3>Conversation</h3>
+          <h3>Notes</h3>
           {ticket.replies.length ? (
             ticket.replies.map((reply) => (
               <article className="support-reply" key={reply.id}>
@@ -59,11 +80,13 @@ export function TicketDetailModal({ ticket, error, onChangeStatus, onReply, onCl
               </article>
             ))
           ) : (
-            <p className="support-no-replies">No replies yet. Send a response to update the customer.</p>
+            <p className="support-no-replies">
+              No replies yet. Answer the customer on Telegram, by phone or by email, then write a short note here.
+            </p>
           )}
         </div>
         <form className="support-reply-form" onSubmit={submit}>
-          <label htmlFor="support-reply">Reply as Support team</label>
+          <label htmlFor="support-reply">Note for the team (the customer does not see this)</label>
           <textarea
             id="support-reply"
             required
@@ -71,7 +94,7 @@ export function TicketDetailModal({ ticket, error, onChangeStatus, onReply, onCl
             rows="3"
             value={message}
             onChange={(event) => setMessage(event.target.value)}
-            placeholder="Write a helpful response…"
+            placeholder="What did you tell them?"
           />
           <FormError message={error} />
           <button className="primary-button" type="submit" disabled={sending}>
@@ -79,7 +102,7 @@ export function TicketDetailModal({ ticket, error, onChangeStatus, onReply, onCl
               "Sending…"
             ) : (
               <>
-                <Send size={15} /> Send reply
+                <Send size={15} /> Save note
               </>
             )}
           </button>

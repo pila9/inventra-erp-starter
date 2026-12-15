@@ -6,7 +6,7 @@ import { sendImage } from "../../lib/image.js";
 import { prisma } from "../../lib/prisma.js";
 import { enforceRateLimit } from "../../lib/rateLimit.js";
 import { requireId, route, valid } from "../../lib/route.js";
-import { newOrderMessage, notifyOwner } from "../../lib/telegram.js";
+import { newOrderMessage, notifyOwner, supportMessage } from "../../lib/telegram.js";
 import { isOneOf, isRecord, parseLineItems } from "../../lib/validation.js";
 import { createOrder, priceItems } from "../orders/orders.service.js";
 import { checkPromo } from "../promos/promos.service.js";
@@ -200,11 +200,21 @@ shopRouter.post(
   "/messages",
   route(async (request, response) => {
     limit(request, response, "message");
-    const { name, email, subject, message } = isRecord(request.body) ? request.body : {};
+    const { name, email, phone, telegram, subject, message } = isRecord(request.body) ? request.body : {};
     const data = valid(
-      parseSupportTicket({ requester: name, email, subject, category: "GENERAL", description: message }),
+      parseSupportTicket({
+        requester: name,
+        email,
+        phone,
+        telegram,
+        subject,
+        category: "GENERAL",
+        description: message,
+      }),
     );
-    await prisma.supportTicket.create({ data });
+    const ticket = await prisma.supportTicket.create({ data });
+    // Tell the owner on Telegram so no one waits for someone to open admin. Never fails the customer.
+    await notifyOwner(supportMessage(ticket));
     response.status(201).json({ received: true });
   }),
 );

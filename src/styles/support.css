@@ -39,3 +39,10 @@
 .support-reply-form textarea { width: 100%; min-height: 76px; padding: 10px; border: 1px solid #dfe3e8; border-radius: 7px; outline: 0; color: #303844; font: inherit; font-size: 12px; line-height: 1.5; resize: vertical; }
 .support-reply-form textarea:focus { border-color: #83ac7e; box-shadow: 0 0 0 3px #509c4b16; }
 .support-reply-form .primary-button { justify-self: end; }
+.support-reach { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.support-reach legend { padding: 0 0 8px; color: #535d69; font-size: 11px; font-weight: 600; }
+.support-reach-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 17px; }
+.support-reach-links b { width: 100%; color: #39434f; font-size: 12px; }
+.reach-link { display: inline-flex; align-items: center; min-height: 36px; padding: 0 13px; border: 1px solid #dfe3e8; border-radius: 999px; background: white; color: #303844; font-size: 12px; font-weight: 600; text-decoration: none; }
+a.reach-link:hover { border-color: #83ac7e; background: #f3f8f2; }
+a.reach-link.telegram { border-color: #229ed9; color: #1a7fb0; }

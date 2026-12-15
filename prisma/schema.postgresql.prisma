@@ -126,7 +126,10 @@ model UserModulePermission {
 model SupportTicket {
   id          Int            @id @default(autoincrement())
   requester   String
-  email       String
+  /// Any one of email, phone or telegram is enough. Many customers do not use email.
+  email       String         @default("")
+  phone       String         @default("")
+  telegram    String         @default("")
   subject     String
   category    String
   priority    String         @default("NORMAL")
