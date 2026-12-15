@@ -56,6 +56,25 @@ export const config = {
     return token ? { token } : null;
   },
   /**
+   * The AI that answers customer questions the keyword answers cannot, or null when no key is set.
+   * AI_PROVIDER: "gemini" (default) or "openai" (also works for other OpenAI-compatible companies, with AI_BASE_URL).
+   * AI_DAILY_LIMIT caps how many questions the AI answers per day, so the cost cannot run away.
+   */
+  get ai() {
+    const key = process.env.AI_API_KEY?.trim();
+    if (!key) return null;
+    const provider =
+      process.env.AI_PROVIDER?.trim().toLowerCase() === "openai" ? ("openai" as const) : ("gemini" as const);
+    const limit = Math.floor(Number(process.env.AI_DAILY_LIMIT));
+    return {
+      provider,
+      key,
+      model: process.env.AI_MODEL?.trim() || (provider === "gemini" ? "gemini-2.5-flash" : "gpt-4o-mini"),
+      baseUrl: (process.env.AI_BASE_URL?.trim() || "https://api.openai.com/v1").replace(/\/+$/, ""),
+      dailyLimit: limit > 0 ? limit : 200,
+    };
+  },
+  /**
    * Shared accounts behind the sign-in screen's demo buttons (src/config/demoLogins.js).
    * Visitors must not be able to break them. The same switch that hides the buttons unlocks them.
    */

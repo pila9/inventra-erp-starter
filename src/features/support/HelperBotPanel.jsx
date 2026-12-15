@@ -17,7 +17,9 @@ export function HelperBotPanel({ helperBot }) {
       ? `Telegram does not accept the saved token. ${bot.problem} Copy it again from @BotFather (/mybots, your bot, API Token), save it in Vercel and redeploy.`
       : !bot.connected
         ? `${name} is ready. Press Connect so customers' messages reach it.`
-        : `Connected. Customers who message ${name} get answers, and you are asked when it cannot answer.`;
+        : `Connected. Customers who message ${name} get answers, and you are asked when it cannot answer.${
+            bot.ai ? ` The AI helper is on (${bot.ai}).` : " The AI helper is off."
+          }`;
 
   return (
     <section className="production-card support-card helper-bot">
