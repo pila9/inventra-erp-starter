@@ -1967,3 +1967,36 @@ section > h2 {
   opacity: 0.5;
   cursor: default;
 }
+
+/* Put the shop on the home screen. */
+.install-tip {
+  display: grid;
+  gap: 8px;
+  margin-top: 24px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--brand-soft);
+}
+
+.install-tip h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.install-tip p {
+  margin: 0;
+}
+
+.footer-install {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

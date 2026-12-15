@@ -361,6 +361,15 @@ Notes: the default `API_URL` is the live shop, so a plain `flutter run` creates 
 for the local test server; the live shop is `https`. App changes do not deploy anything: a release build for the
 stores is made with `flutter build ipa` or `flutter build appbundle`.
 
+### Install the shop on a phone (free, no stores)
+
+The shop is installable from the browser: `public/manifest.webmanifest` (name, `start_url` `/shop`, `standalone`, colors),
+icons in `public/icons/` (made from `app/assets/brand/icon.png`, 192, 512 and the 180 px iPhone icon) and the tags in
+`shop.html`. The admin page has none. Vite copies `public/` to the site root, and Vercel serves real files before its
+rewrites. `src/shop/install.js` decides what to show (`installAdvice`, tested), `useInstall.js` listens for the browser's
+`beforeinstallprompt`, and `InstallTip.jsx` shows the steps on the Help page and a link in the footer. There is no service
+worker, so the shop is not available offline. If the icon changes, make the three sizes again with `sips -z`.
+
 ## Telegram helper bot
 
 A second bot, for customers (the first one only sends alerts to the owner). Code: `server/src/modules/helperbot/`.
