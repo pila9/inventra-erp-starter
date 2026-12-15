@@ -31,6 +31,12 @@ export const config = {
     const baseUrl = URL.canParse(address) ? new URL(address).origin : "https://checkout-sandbox.payway.com.kh";
     return { merchantId, apiKey, baseUrl, sandbox: baseUrl.includes("sandbox") };
   },
+  /** The admin's address for links in alerts. Set by Vercel; ADMIN_URL gives a developer's computer one too. */
+  get adminUrl(): string {
+    if (process.env.ADMIN_URL?.trim()) return process.env.ADMIN_URL.trim();
+    const host = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+    return host ? `https://${host}/admin` : "";
+  },
   get telegramBotToken(): string {
     return process.env.TELEGRAM_BOT_TOKEN?.trim() || "";
   },

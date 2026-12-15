@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, ClipboardList, Download, Plus, ShoppingCart, Users } from "lucide-react";
 import { Options, SearchField, SelectFilter } from "../../components/Controls.jsx";
 import { DataState, Footnote } from "../../components/Feedback.jsx";
@@ -27,7 +27,12 @@ export function OrdersPage({ products, salesOrders, business }) {
   const [problemOrder, setProblemOrder] = useState(null);
   const [refundOrder, setRefundOrder] = useState(null);
   const [declineOrder, setDeclineOrder] = useState(null);
-  const [query, setQuery] = useState("");
+  // A link from a Telegram alert (?order=SO-00054) starts the list searched down to that order.
+  const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get("order") ?? "");
+  // Then forgotten, so coming back to this page shows every order again.
+  useEffect(() => {
+    if (window.location.search) window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+  }, []);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const saleProducts = products.filter((product) => product.category === "Finished Good");
   const filtered = orders.filter(

@@ -515,25 +515,29 @@ select {
 
 .social-buttons {
   display: grid;
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: 14px;
+  margin-top: 22px;
 }
 
-.shop-button.social {
+.social-buttons > div {
+  display: flex;
   justify-content: center;
-  text-align: center;
-  text-decoration: none;
+  gap: 16px;
 }
 
-.shop-button.social.google {
+.social-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
   border: 1px solid var(--line);
+  border-radius: 50%;
   background: #fff;
-  color: #1f1f1f;
 }
 
-.shop-button.social.facebook {
-  background: #1877f2;
-  color: #fff;
+.social-icon:hover {
+  border-color: #d9c3cb;
+  background: #fbf6f8;
 }
 
 .connected-row {
@@ -544,9 +548,130 @@ select {
 }
 
 .or-line {
-  margin: 4px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.or-line::before,
+.or-line::after {
+  flex: 1;
+  border-top: 1px solid var(--line);
+  content: "";
+}
+
+/* Sign in and create account */
+.shop-panel.narrow.auth {
+  max-width: 440px;
+  padding: clamp(22px, 5vw, 36px);
+  box-shadow: var(--shadow);
+}
+
+.auth > h1,
+.auth > h1 + p {
   text-align: center;
-  color: #7a6a70;
+}
+
+.auth > h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.auth > h1 + p {
+  margin: 8px 0 24px;
+  color: var(--muted);
+}
+
+/* 16px stops iPhones zooming in when a box is tapped. */
+.auth input {
+  min-height: 48px;
+  border-color: #e5d6db;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.auth input:focus {
+  border-color: var(--brand);
+  outline: 3px solid var(--brand-soft);
+  outline-offset: 0;
+}
+
+.auth .shop-button {
+  min-height: 50px;
+}
+
+/* Quieter than the main button, so there is one clear thing to press. */
+.auth .account-tabs {
+  gap: 4px;
+  padding: 4px;
+  border: 0;
+  border-radius: 14px;
+  background: #f7eff2;
+}
+
+.auth .account-tabs button {
+  min-height: 40px;
+  border-radius: 11px;
+}
+
+.auth .account-tabs button[aria-pressed="true"] {
+  background: #fff;
+  color: var(--brand-dark);
+  box-shadow: 0 1px 4px rgb(44 32 40 / 14%);
+}
+
+.password-field {
+  display: grid;
+  gap: 6px;
+}
+
+.password-field label,
+.password-field small {
+  font-size: 13px;
+}
+
+.password-field small {
+  color: var(--muted);
+}
+
+.password-field > div {
+  position: relative;
+}
+
+.password-field input {
+  padding-right: 52px;
+}
+
+.password-field button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.auth-switch {
+  margin: 22px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  text-align: center;
+}
+
+.auth-switch .link-button {
+  min-height: 44px;
+  color: var(--brand-dark);
+  font-weight: 700;
 }
 
 .big-icon {

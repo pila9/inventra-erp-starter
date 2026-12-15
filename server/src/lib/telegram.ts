@@ -23,13 +23,48 @@ export async function notifyOwner(text: string) {
   }
 }
 
+type NewOrder = {
+  id: number;
+  customer: string;
+  totalAmount: number;
+  items: { productName: string; quantity: number }[];
+};
+type Delivery = { phone: string; address: string; payment: string; note: string };
+
+const orderNumber = (id: number) => `SO-${String(id).padStart(5, "0")}`;
+
+/** A link that opens admin on just this order. Empty on a developer's computer. */
+const orderLink = (id: number) =>
+  config.adminUrl && `👉 Open this order: ${config.adminUrl}?order=${orderNumber(id)}#orders`;
+
+export function newOrderMessage(order: NewOrder, { phone, address, payment, note }: Delivery) {
+  return [
+    "🛒 New order",
+    `Order: ${orderNumber(order.id)}`,
+    ...order.items.map((item) => `• ${item.quantity} × ${item.productName}`),
+    `Total: $${order.totalAmount.toFixed(2)}`,
+    `Pays by: ${payment}`,
+    `Customer: ${order.customer}`,
+    `Phone: ${phone}`,
+    `Address: ${address}`,
+    note && `Note: ${note}`,
+    orderLink(order.id),
+  ]
+    .filter(Boolean)
+    .join("\n")
+    .slice(0, 4000); // Telegram refuses longer messages.
+}
+
 type PaidOrder = { id: number; customer: string; totalAmount: number };
 
 export const paymentMessage = (title: string, order: PaidOrder, paymentRef: string) =>
   [
     title,
-    `Order: SO-${String(order.id).padStart(5, "0")}`,
+    `Order: ${orderNumber(order.id)}`,
     `Customer: ${order.customer}`,
     `Total: $${order.totalAmount.toFixed(2)}`,
     `Reference: ${paymentRef}`,
-  ].join("\n");
+    orderLink(order.id),
+  ]
+    .filter(Boolean)
+    .join("\n");
