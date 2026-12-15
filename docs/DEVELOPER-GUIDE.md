@@ -384,6 +384,12 @@ A second bot, for customers (the first one only sends alerts to the owner). Code
   normal message, so it needs no extra webhook setting. A test checks each button finds its own answer. Up to 40 words
   per answer. `POST /api/support/bot/starter` matches an existing answer by its first word and only appends missing
   words (Khmer ones live in `helperbot.starter.ts`).
+- AI fallback (`server/src/lib/ai.ts`, `aiAnswer` in the service): only when no keyword matches and `AI_API_KEY` is set.
+  `AI_PROVIDER` is `gemini` (default, `AI_MODEL` default `gemini-2.5-flash`) or `openai` (any OpenAI-compatible company
+  with `AI_BASE_URL`). `AI_DAILY_LIMIT` (default 200) is counted in table `AiUsage` per Cambodia day. The prompt is the
+  shop's own active answers plus Settings contact details, with rules (no promises, reply `HANDOFF` when unsure). A
+  `HANDOFF`, a failure or the limit all fall back to the normal hand-off to the owner. Keys go in Vercel env only, read in
+  `config.ts`. New table `AiUsage`: run `prisma/neon-ai-update.sql` on Neon before merging.
 - Limits: text only; 30 messages per chat per 15 minutes; private chats only.
 - Admin API (Support permission): `GET /api/support/bot`, `POST /api/support/bot/connect`,
   `POST|PATCH|DELETE /api/support/bot/answers`.

@@ -33,6 +33,13 @@ let sent: {
   url?: string;
   reply_markup?: { keyboard?: { text: string }[][] };
 }[] = [];
+/** What the fake AI was asked, and what it will answer (null = it fails). */
+const aiCalls: {
+  url: string;
+  headers: Record<string, string>;
+  body: { systemInstruction: { parts: { text: string }[] }; model?: string };
+}[] = [];
+let aiReply: string | null = "";
 const realFetch = globalThis.fetch;
 
 async function call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
@@ -68,6 +75,18 @@ before(async () => {
   // Pretend to be Telegram. Calls to this test's own server pass through.
   globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
     const url = String(input);
+    if (url.startsWith("https://generativelanguage.googleapis.com/") || url.startsWith("https://ai.example/")) {
+      aiCalls.push({
+        url,
+        headers: (init?.headers ?? {}) as Record<string, string>,
+        body: JSON.parse(String(init?.body)),
+      });
+      if (aiReply === null) return new Response("nope", { status: 500 });
+      const body = url.includes("googleapis")
+        ? { candidates: [{ content: { parts: [{ text: aiReply }] } }] }
+        : { choices: [{ message: { content: aiReply } }] };
+      return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+    }
     if (!url.startsWith("https://api.telegram.org/")) return realFetch(input, init);
     const payload = JSON.parse(String(init?.body ?? "{}"));
     sent.push({ method: url.split("/").pop() ?? "", ...payload });
@@ -334,4 +353,107 @@ test("pressing Add starter answers adds Khmer words to answers staff already hav
   assert.match(mine.keywords, /ដឹកជញ្ជូន/);
   assert.match(mine.keywords, /^delivery, ship/);
   assert.equal((await call("POST", "/support/bot/starter", {})).body.updated, 0, "pressing it twice changes nothing");
+});
+
+test("when no keyword matches, the AI answers from the shop facts and the owner gets a copy to check", async () => {
+  const { prisma } = await import("../../server/src/lib/prisma.js");
+  await prisma.botAnswer.deleteMany();
+  await call("POST", "/support/bot/starter", {});
+  process.env.AI_API_KEY = "ai-test-key";
+  aiCalls.length = 0;
+  aiReply = "Yes, we sell face masks. Please look in the Skincare category.";
+  try {
+    sent = [];
+    await fromCustomer(7001, "Do you sell face masks?");
+    const reply = sent.find((m) => m.chat_id === 7001)?.text;
+    assert.equal(reply, aiReply);
+    assert.match(String(sent.find((m) => String(m.chat_id) === OWNER)?.text), /The AI answered this/);
+    assert.equal(aiCalls.length, 1);
+    assert.ok(!aiCalls[0].url.includes("ai-test-key"), "the key is never in the address");
+    assert.equal(aiCalls[0].headers["x-goog-api-key"], "ai-test-key");
+    const rules = aiCalls[0].body.systemInstruction.parts[0].text;
+    assert.match(rules, /Never promise a refund/);
+    assert.match(rules, /transaction number/, "the shop's own answers are the facts");
+
+    // A keyword match never needs the AI.
+    aiCalls.length = 0;
+    await fromCustomer(7002, "How long does shipping take?");
+    assert.equal(aiCalls.length, 0);
+  } finally {
+    delete process.env.AI_API_KEY;
+  }
+});
+
+test("when the AI hands over, fails, or is off, the customer is told the owner was asked", async () => {
+  process.env.AI_API_KEY = "ai-test-key";
+  try {
+    for (const reply of ["HANDOFF", null]) {
+      aiReply = reply;
+      sent = [];
+      await fromCustomer(7010, "I want a special order of 500 boxes");
+      assert.match(String(sent.find((m) => m.chat_id === 7010)?.text), /asked the owner/);
+      assert.match(String(sent.find((m) => String(m.chat_id) === OWNER)?.text), /could not answer this/);
+    }
+  } finally {
+    delete process.env.AI_API_KEY;
+  }
+  aiCalls.length = 0;
+  sent = [];
+  await fromCustomer(7011, "Another unknown question");
+  assert.equal(aiCalls.length, 0, "with no key the AI is never called");
+  assert.match(String(sent.find((m) => m.chat_id === 7011)?.text), /asked the owner/);
+});
+
+test("the daily limit stops the AI, and the owner is asked instead", async () => {
+  const { prisma } = await import("../../server/src/lib/prisma.js");
+  await prisma.aiUsage.deleteMany();
+  process.env.AI_API_KEY = "ai-test-key";
+  process.env.AI_DAILY_LIMIT = "2";
+  aiReply = "An AI answer.";
+  aiCalls.length = 0;
+  try {
+    for (const chat of [7020, 7021, 7022]) await fromCustomer(chat, `Question number ${chat} about something odd`);
+    assert.equal(aiCalls.length, 2, "only two questions reach the AI today");
+    sent = [];
+    await fromCustomer(7023, "One more odd question");
+    assert.match(String(sent.find((m) => m.chat_id === 7023)?.text), /asked the owner/);
+  } finally {
+    delete process.env.AI_API_KEY;
+    delete process.env.AI_DAILY_LIMIT;
+  }
+});
+
+test("the AI company is a setting: an OpenAI-style one is called with a bearer key", async () => {
+  process.env.AI_API_KEY = "other-key";
+  process.env.AI_PROVIDER = "openai";
+  process.env.AI_BASE_URL = "https://ai.example/v1/";
+  process.env.AI_MODEL = "cheap-model";
+  aiReply = "Hello from another company.";
+  aiCalls.length = 0;
+  try {
+    const { askAi } = await import("../../server/src/lib/ai.js");
+    assert.equal(await askAi("rules", "question"), aiReply);
+    assert.equal(aiCalls[0].url, "https://ai.example/v1/chat/completions");
+    assert.equal(aiCalls[0].headers.authorization, "Bearer other-key");
+    assert.equal(aiCalls[0].body.model, "cheap-model");
+    aiReply = null;
+    assert.equal(await askAi("rules", "question"), null, "a failing AI gives null, never an error");
+  } finally {
+    for (const name of ["AI_API_KEY", "AI_PROVIDER", "AI_BASE_URL", "AI_MODEL"]) delete process.env[name];
+  }
+});
+
+test("/test shows what the AI would say, without sending anything to customers", async () => {
+  process.env.AI_API_KEY = "ai-test-key";
+  aiReply = "We have face masks in Skincare.";
+  try {
+    sent = [];
+    await fromCustomer(Number(OWNER), "/test do you sell face masks");
+    assert.equal(sent.length, 1);
+    assert.match(String(sent[0].text), /the AI tries/);
+    assert.match(String(sent[0].text), /face masks in Skincare/);
+    assert.equal(String(sent[0].chat_id), OWNER);
+  } finally {
+    delete process.env.AI_API_KEY;
+  }
 });

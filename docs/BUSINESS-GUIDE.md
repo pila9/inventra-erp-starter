@@ -206,6 +206,11 @@ A bot that answers simple questions on Telegram, and calls you when it cannot.
   changing your own words or answers. The answers themselves are still in English until you write Khmer ones.
 - When a customer presses **Start**, the bot shows tap buttons for the main topics (the first word of each answer).
   Tapping a button asks that question. To change a button's name, put the word you want first in that answer's words.
+- **AI helper (optional).** When no keyword matches, an AI can answer from your own answers and your phone, email and
+  address in Settings. It is off until you add a key. It never promises refunds, prices or delivery times, and it hands
+  problems to you like before. For now every AI answer is also copied to you on Telegram ("The AI answered this") so you
+  can check it. It costs a little per question; a daily limit (default 200) stops it from costing more. Customers'
+  words go to the AI company, so mention this in your privacy policy. Try it with `/test` first.
 - Answers marked **Tells you too** are for problems: the bot sends the answer, then also messages you and opens a
   ticket in Support, so you finish the job. Tick **Also tell me on Telegram** on any answer to do the same.
 - You can write {phone}, {address}, {email} or {shop} in an answer. The bot fills them in from Settings.
