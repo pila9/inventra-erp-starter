@@ -278,12 +278,26 @@ class ShopApi {
     String phone = '',
     String telegram = '',
     String email = '',
+    String subject = '',
     required String message,
   }) => _send('POST', '/shop/messages', {
     'name': name,
     'phone': phone,
     'telegram': telegram,
     'email': email,
+    if (subject.isNotEmpty) 'subject': subject,
     'message': message,
   });
+
+  /// Asks the shop's chat helper. Sends the last few lines so it knows what was said.
+  Future<ChatReply> chat(String message, List<ChatLine> history) async {
+    final recent = history.length > 6
+        ? history.sublist(history.length - 6)
+        : history;
+    final data = await _send('POST', '/shop/chat', {
+      'message': message,
+      'history': [for (final line in recent) line.toJson()],
+    });
+    return ChatReply.fromJson(data as Map<String, dynamic>);
+  }
 }

@@ -211,6 +211,9 @@ A bot that answers simple questions on Telegram, and calls you when it cannot.
   offers a short form (name and phone or Telegram). That creates a Support ticket and a Telegram alert, like the Help
   page form. Each AI answer in the bubble is copied to you on Telegram ("Website chat: the AI answered") so you can
   check it. A visitor can send about 30 messages per 15 minutes, and the daily AI limit is shared with the bot.
+- **Chat in the phone app.** The app has the same chat, opened with the round chat button on the Home, Shop and Account
+  tabs. It gives the same answers, uses the same AI and the same limits, and its "Ask the team" form makes a Support
+  ticket with the subject "App chat". Customers need the new app version to see it.
 - **AI helper (optional).** When no keyword matches, an AI can answer from your own answers and your phone, email and
   address in Settings. It is off until you add a key. It never promises refunds, prices or delivery times, and it hands
   problems to you like before. For now every AI answer is also copied to you on Telegram ("The AI answered this") so you

@@ -327,6 +327,7 @@ cash on delivery or KHQR, sign-in or sign-up with phone, email, Google or Facebo
 | `api.dart` | All server calls. Keeps the token in the phone's secure storage. `API_URL` sets the server. |
 | `models.dart` | Data classes and `groupProducts` (a copy of `src/shop/catalog.js`; change both together). |
 | `state.dart` | Shared state: catalog, signed-in customer, bag. |
+| `chat_screen.dart` | The chat with the shop's helper (`POST /api/shop/chat`, same as the website bubble). A floating button on Home, Shop and Account opens it (`main.dart`; not on Bag, so it never covers Place order). Its hand-off form posts to `/api/shop/messages` with subject "App chat". |
 | `share_widgets.dart` | The Share button on a product (copy link or the phone's share sheet). |
 | `*_screen.dart`, `widgets.dart`, `theme.dart` | Screens and the pink "Peace LiLy" look. The bag has the promo code box (`PromoBox` in `bag_screen.dart`; state in `state.dart`). |
 

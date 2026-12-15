@@ -382,3 +382,27 @@ class Order {
 }
 
 String money(double amount) => '\$${amount.toStringAsFixed(2)}';
+
+/// One line of the chat with the shop's helper.
+class ChatLine {
+  const ChatLine({required this.fromCustomer, required this.text});
+  final bool fromCustomer;
+  final String text;
+
+  Map<String, String> toJson() => {
+    'from': fromCustomer ? 'customer' : 'helper',
+    'text': text,
+  };
+}
+
+/// The helper's answer. [reply] is null when nothing could answer, and [handoff] means a person should follow up.
+class ChatReply {
+  const ChatReply({this.reply, this.handoff = false});
+  final String? reply;
+  final bool handoff;
+
+  factory ChatReply.fromJson(Map<String, dynamic> json) => ChatReply(
+    reply: json['reply'] as String?,
+    handoff: json['handoff'] == true,
+  );
+}

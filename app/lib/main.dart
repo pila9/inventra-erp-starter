@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'account_screen.dart';
 import 'api.dart';
 import 'bag_screen.dart';
+import 'chat_screen.dart';
 import 'home_screen.dart';
 import 'shop_screen.dart';
 import 'state.dart';
@@ -93,6 +94,18 @@ class _RootScreenState extends State<RootScreen> {
           body: SafeArea(
             child: IndexedStack(index: _tab, children: pages),
           ),
+          // Not on the Bag tab, where it could cover the Place order button.
+          floatingActionButton: _tab == 2
+              ? null
+              : FloatingActionButton(
+                  tooltip: 'Chat with us',
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ChatScreen(state: state),
+                    ),
+                  ),
+                  child: const Icon(Icons.chat_bubble_outline),
+                ),
           bottomNavigationBar: NavigationBar(
             selectedIndex: _tab,
             onDestinationSelected: (i) => setState(() {
