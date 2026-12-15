@@ -151,6 +151,22 @@ export async function handleUpdate(update: TelegramUpdate) {
 }
 
 /** Whether the bot is set up and Telegram is sending messages to us. For the admin page. */
+/**
+ * Says what is wrong with a saved token, without ever showing it. Only its length and the kind of mistake are
+ * returned. Returns "" when the token looks like a real one.
+ */
+export function tokenProblem(token: string) {
+  if (/^\d{6,12}:[A-Za-z0-9_-]{30,50}$/.test(token)) return "";
+  const hints: string[] = [];
+  if (/\s/.test(token)) hints.push("has a space or line break inside");
+  if (/["'`]/.test(token)) hints.push("has quote marks");
+  if (/^bot/i.test(token)) hints.push("starts with the word bot");
+  if (/https?:|t\.me|\//i.test(token)) hints.push("looks like a link");
+  if (!token.includes(":")) hints.push("has no colon");
+  const detail = hints.length ? ` and ${hints.join(", ")}` : "";
+  return `The saved token is ${token.length} characters${detail}. A real one is one line of about 46 characters, like 123456789:AAH...`;
+}
+
 export async function botStatus() {
   const helper = config.helperBot;
   if (!helper) return { configured: false, connected: false, username: "" };
@@ -161,6 +177,7 @@ export async function botStatus() {
     connected: Boolean(info?.result.url),
     username: me?.result.username ?? "",
     reachable: Boolean(me),
+    problem: me ? "" : tokenProblem(helper.token),
   };
 }
 
