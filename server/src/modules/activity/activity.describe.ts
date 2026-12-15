@@ -103,6 +103,15 @@ export function describeChange(method: string, path: string, body: Body, names: 
   if (is("POST", /^\/support\/tickets\/\d+\/replies$/))
     return { action: "ACTION", area: "Support", summary: `Replied to support ticket #${id}` };
 
+  if (is("POST", /^\/support\/bot\/answers$/))
+    return { action: "ADD", area: "Support", summary: "Added a helper bot answer" };
+  if (is("PATCH", /^\/support\/bot\/answers\/\d+$/))
+    return { action: "EDIT", area: "Support", summary: `Changed helper bot answer #${id}` };
+  if (is("DELETE", /^\/support\/bot\/answers\/\d+$/))
+    return { action: "DELETE", area: "Support", summary: `Deleted helper bot answer #${id}` };
+  if (is("POST", /^\/support\/bot\/connect$/))
+    return { action: "ACTION", area: "Support", summary: "Connected the helper bot to Telegram" };
+
   // Settings
   if (is("PATCH", /^\/settings$/)) return { action: "EDIT", area: "Settings", summary: "Changed business settings" };
   if (is("PUT", /^\/settings\/banks$/))

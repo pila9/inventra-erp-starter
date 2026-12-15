@@ -1,0 +1,204 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { findAnswer, webhookSecret } from "../../server/src/modules/helperbot/helperbot.service.js";
+import { cleanKeywords } from "../../server/src/modules/helperbot/helperbot.schema.js";
+
+// A throwaway database, set before the app is imported so development data is never touched.
+process.env.DATABASE_URL = `file:${join(mkdtempSync(join(tmpdir(), "inventra-bot-test-")), "test.db")}`;
+process.env.AUTH_SETUP_SECRET = "test-only-setup-secret-0123456789abcdef";
+process.env.TELEGRAM_HELPER_BOT_TOKEN = "helper-test-token";
+process.env.TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_CHAT_ID = "";
+const OWNER = "9001";
+process.env.TELEGRAM_CHAT_ID = OWNER;
+
+let server: Server;
+let baseUrl = "";
+let cookie = "";
+/** Everything the bot tried to send to Telegram. */
+let sent: { method: string; chat_id?: string | number; text?: string; url?: string }[] = [];
+const realFetch = globalThis.fetch;
+
+async function call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
+  const response = await realFetch(baseUrl + path, {
+    method,
+    headers: { "content-type": "application/json", cookie, ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  cookie = response.headers.get("set-cookie")?.split(";")[0] ?? cookie;
+  const text = await response.text();
+  return { status: response.status, body: text ? JSON.parse(text) : null };
+}
+
+const secret = { "x-telegram-bot-api-secret-token": webhookSecret("helper-test-token") };
+const fromCustomer = (chat: number, text: string, extra: object = {}) =>
+  call(
+    "POST",
+    "/telegram/webhook",
+    {
+      message: {
+        message_id: 1,
+        text,
+        chat: { id: chat, type: "private" },
+        from: { id: chat, first_name: "Dara", username: "dara_k" },
+        ...extra,
+      },
+    },
+    secret,
+  );
+
+before(async () => {
+  execFileSync("npx", ["prisma", "db", "push", "--skip-generate"], { stdio: "ignore" });
+  // Pretend to be Telegram. Calls to this test's own server pass through.
+  globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+    const url = String(input);
+    if (!url.startsWith("https://api.telegram.org/")) return realFetch(input, init);
+    const payload = JSON.parse(String(init?.body ?? "{}"));
+    sent.push({ method: url.split("/").pop() ?? "", ...payload });
+    return new Response(JSON.stringify({ ok: true, result: { username: "peace_bot", url: "https://x/api" } }), {
+      headers: { "content-type": "application/json" },
+    });
+  }) as typeof fetch;
+  const { app } = await import("../../server/src/app.js");
+  server = createServer(app).listen(0);
+  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
+  await call("POST", "/auth/setup", {
+    setupSecret: process.env.AUTH_SETUP_SECRET,
+    fullName: "Test Admin",
+    email: "admin@example.com",
+    password: "test-only-password",
+  });
+});
+
+after(async () => {
+  globalThis.fetch = realFetch;
+  server.close();
+  (await import("../../server/src/lib/prisma.js")).prisma.$disconnect();
+});
+
+test("keywords are tidied, and the answer with the most matching words wins", () => {
+  assert.deepEqual(cleanKeywords(" Delivery,  ship ,HOW long, a, delivery"), ["delivery", "ship", "how long"]);
+  const answers = [
+    { id: 1, keywords: "delivery, ship", answer: "A" },
+    { id: 2, keywords: "delivery, how long, days", answer: "B" },
+  ];
+  assert.equal(findAnswer("How long is delivery in days?", answers)?.answer, "B");
+  assert.equal(findAnswer("do you ship?", answers)?.answer, "A");
+  assert.equal(findAnswer("hello", answers), null);
+});
+
+test("staff add answers, with clear messages when something is missing", async () => {
+  assert.equal((await call("POST", "/support/bot/answers", { keywords: "", answer: "x" })).status, 400);
+  assert.equal((await call("POST", "/support/bot/answers", { keywords: "delivery", answer: " " })).status, 400);
+  const made = await call("POST", "/support/bot/answers", {
+    keywords: "Delivery, ship",
+    answer: "We deliver in Phnom Penh in 1 to 2 days.",
+  });
+  assert.equal(made.status, 201);
+  assert.equal(made.body.keywords, "delivery, ship");
+  const status = await call("GET", "/support/bot");
+  assert.equal(status.body.configured, true);
+  assert.equal(status.body.username, "peace_bot");
+  assert.equal(status.body.answers.length, 1);
+  const edited = await call("PATCH", `/support/bot/answers/${made.body.id}`, {
+    keywords: "delivery, ship, how long",
+    answer: "1 to 2 days.",
+  });
+  assert.equal(edited.body.answer, "1 to 2 days.");
+});
+
+test("only Telegram, with the right secret, may send messages to the bot", async () => {
+  const body = { message: { message_id: 1, text: "hi", chat: { id: 1, type: "private" } } };
+  assert.equal((await call("POST", "/telegram/webhook", body)).status, 401);
+  assert.equal(
+    (await call("POST", "/telegram/webhook", body, { "x-telegram-bot-api-secret-token": "nope" })).status,
+    401,
+  );
+});
+
+test("the bot answers a question it knows, and says hello with the topics", async () => {
+  sent = [];
+  assert.equal((await fromCustomer(111, "How long is the DELIVERY?")).status, 200);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].chat_id, 111);
+  assert.equal(sent[0].text, "1 to 2 days.");
+  sent = [];
+  await fromCustomer(111, "/start");
+  assert.match(String(sent[0].text), /You can ask me about: delivery/);
+});
+
+test("a question the bot cannot answer goes to the owner, who answers by replying", async () => {
+  sent = [];
+  await fromCustomer(555, "Do you have the red dress in size M?");
+  const toCustomer = sent.find((message) => message.chat_id === 555);
+  const toOwner = sent.find((message) => String(message.chat_id) === OWNER);
+  assert.match(String(toCustomer?.text), /asked the owner/);
+  assert.match(
+    String(toOwner?.text),
+    /From: Dara \(@dara_k\)\nMessage: Do you have the red dress in size M\?\nChat: 555/,
+  );
+
+  const tickets = (await call("GET", "/support/tickets")).body;
+  assert.equal(tickets.length, 1);
+  assert.equal(tickets[0].telegram, "@dara_k");
+
+  sent = [];
+  await call(
+    "POST",
+    "/telegram/webhook",
+    {
+      message: {
+        message_id: 2,
+        text: "Yes, we have M. $25.",
+        chat: { id: Number(OWNER), type: "private" },
+        from: { id: Number(OWNER), first_name: "Owner" },
+        reply_to_message: { text: String(toOwner?.text) },
+      },
+    },
+    secret,
+  );
+  assert.equal(sent[0].chat_id, "555");
+  assert.equal(sent[0].text, "Yes, we have M. $25.");
+  assert.equal(sent[1].text, "✅ Sent.");
+
+  sent = [];
+  await call(
+    "POST",
+    "/telegram/webhook",
+    {
+      message: { message_id: 3, text: "hello?", chat: { id: Number(OWNER), type: "private" }, from: { id: 9001 } },
+    },
+    secret,
+  );
+  assert.match(String(sent[0].text), /reply to their message/);
+});
+
+test("group chats and photos get no hand-off, and a customer cannot flood the owner", async () => {
+  sent = [];
+  await fromCustomer(777, "anything", { chat: { id: 777, type: "group" } });
+  assert.equal(sent.length, 0);
+  await fromCustomer(778, "", { text: undefined });
+  assert.match(String(sent[0].text), /text only/);
+  assert.ok(!sent.some((message) => String(message.chat_id) === OWNER));
+
+  sent = [];
+  for (let i = 0; i < 35; i += 1) await fromCustomer(999, `unknown question ${i}`);
+  assert.equal(sent.filter((message) => String(message.chat_id) === OWNER).length, 30);
+});
+
+test("Connect needs a public https address", async () => {
+  delete process.env.ADMIN_URL;
+  delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  assert.equal((await call("POST", "/support/bot/connect", {})).status, 400, "a developer's http address is refused");
+  process.env.ADMIN_URL = "https://shop.example/admin";
+  sent = [];
+  assert.equal((await call("POST", "/support/bot/connect", {})).status, 200);
+  const hook = sent.find((message) => message.method === "setWebhook");
+  assert.equal(hook?.url, "https://shop.example/api/telegram/webhook");
+  delete process.env.ADMIN_URL;
+});

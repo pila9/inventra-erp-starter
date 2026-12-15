@@ -192,6 +192,18 @@ reach them: phone number, Telegram name or email. Open a ticket and tap **Telegr
 answer them where they already are. If Telegram alerts are set up, you also get a Telegram message
 the moment a customer writes.
 
+#### Telegram helper bot
+
+A bot that answers simple questions on Telegram, and calls you when it cannot.
+
+- Customers write to the bot. If their message has one of the words you set (like "delivery"), the bot sends your
+  answer. Set the words and answers in **Support → Telegram helper bot → New answer**.
+- If the bot has no answer, it tells the customer "I have asked the owner", and you get a Telegram message from the
+  bot. **Reply to that message** and your reply goes to the customer. The question also appears in Support.
+- It needs a one-time setup: make a bot with @BotFather, give its token to your developer, press **Connect** in
+  Support, and press **Start** on the bot yourself.
+- It does not understand meaning, only the words you listed. Add more words over time from what customers ask.
+
 ### 2.8 Settings
 
 - **Business details**: name, email, phone, address, Telegram, WhatsApp, Facebook (shown in the shop footer

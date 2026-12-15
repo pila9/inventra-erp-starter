@@ -98,6 +98,14 @@ export const supportApi = {
   reply: (id, message) => post(`/support/tickets/${id}/replies`, { message }),
 };
 
+export const helperBotApi = {
+  get: () => api("/support/bot"),
+  connect: () => post("/support/bot/connect"),
+  createAnswer: (input) => post("/support/bot/answers", input),
+  updateAnswer: (id, input) => patch(`/support/bot/answers/${id}`, input),
+  removeAnswer: (id) => remove(`/support/bot/answers/${id}`),
+};
+
 export const settingsApi = {
   get: () => api("/settings"),
   update: (input) => patch("/settings", input),

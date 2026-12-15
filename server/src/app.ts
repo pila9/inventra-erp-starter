@@ -6,6 +6,7 @@ import { errorHandler } from "./middleware/errorHandler.js";
 import { activityRouter } from "./modules/activity/activity.routes.js";
 import { recordActivity } from "./modules/activity/activity.service.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
+import { helperBotAdminRouter, telegramWebhookRouter } from "./modules/helperbot/helperbot.routes.js";
 import { customersRouter } from "./modules/customers/customers.routes.js";
 import { ordersRouter } from "./modules/orders/orders.routes.js";
 import { productionRouter } from "./modules/production/production.routes.js";
@@ -36,6 +37,7 @@ app.get("/api/health", (_request, response) => {
 });
 app.use("/api/auth", authRouter);
 app.use("/api/shop", shopRouter);
+app.use("/api/telegram", telegramWebhookRouter);
 
 // Everything below needs a session and the module permission (see middleware/auth.ts).
 app.use("/api", requireAuthentication, requireModulePermission, recordActivity);
@@ -44,6 +46,7 @@ app.use("/api/settings/khqr", khqrRouter);
 app.use("/api/settings/banks", banksRouter);
 app.use("/api/settings", settingsRouter);
 app.use("/api/users", usersRouter);
+app.use("/api/support/bot", helperBotAdminRouter);
 app.use("/api/support", supportRouter);
 app.use("/api/products/slides", slidesRouter);
 app.use("/api/products", productsRouter);
