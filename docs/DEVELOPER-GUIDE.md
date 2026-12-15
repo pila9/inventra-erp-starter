@@ -378,6 +378,8 @@ A second bot, for customers (the first one only sends alerts to the owner). Code
 - `alertOwner` answers send the answer, then open a ticket and message the owner (problems). `POST /api/support/bot/starter`
   adds the ready-made list in `helperbot.starter.ts` (skips ones already there). `{phone}` `{address}` `{email}`
   `{shop}` in an answer come from Settings.
+- The owner's own chat (`TELEGRAM_CHAT_ID`) is never a customer. `/test <question>` from it is a dry run: it shows the
+  answer and whether it would alert, without sending or saving anything.
 - Limits: text only; 30 messages per chat per 15 minutes; private chats only.
 - Admin API (Support permission): `GET /api/support/bot`, `POST /api/support/bot/connect`,
   `POST|PATCH|DELETE /api/support/bot/answers`.

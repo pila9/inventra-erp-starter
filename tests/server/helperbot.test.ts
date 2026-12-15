@@ -270,3 +270,23 @@ test("tokenProblem explains a wrong token without showing it", () => {
   assert.match(tokenProblem("abc"), /no colon/);
   assert.ok(!tokenProblem(`bot${real}`).includes(real));
 });
+
+test("the owner can try a question with /test without creating a ticket or alerting anyone", async () => {
+  const { prisma } = await import("../../server/src/lib/prisma.js");
+  await prisma.botAnswer.create({
+    data: { keywords: "zzrefund, zzdamaged", answer: "Sorry about that.", alertOwner: true },
+  });
+  const tickets = await prisma.supportTicket.count();
+  sent = [];
+  const owner = (text: string) => fromCustomer(Number(OWNER), text);
+  await owner("/test I want a zzrefund");
+  await owner("/test qqq www");
+  await owner("hello");
+  const texts = sent.map((item) => item.text ?? "");
+  assert.match(texts[0], /A customer would get:\nSorry about that/);
+  assert.match(texts[0], /open a ticket/);
+  assert.match(texts[1], /No answer matches/);
+  assert.match(texts[2], /type \/test/);
+  assert.ok(sent.every((item) => String(item.chat_id) === OWNER));
+  assert.equal(await prisma.supportTicket.count(), tickets);
+});

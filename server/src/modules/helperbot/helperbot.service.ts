@@ -102,9 +102,30 @@ export async function handleUpdate(update: TelegramUpdate) {
 
   // The owner answering a customer: reply to the hand-off message.
   if (ownerChat && String(message.chat.id) === ownerChat) {
+    // The owner trying a question as a customer would. Nothing is created and nobody is alerted.
+    const trial = message.text?.match(/^\/test\b\s*(.*)$/is)?.[1]?.trim();
+    if (trial !== undefined && !message.reply_to_message) {
+      if (!trial) {
+        await send(ownerChat, "Type /test and a question, for example: /test where is my order");
+        return;
+      }
+      const answers = await prisma.botAnswer.findMany({ where: { active: true }, orderBy: { id: "asc" } });
+      const match = findAnswer(trial.slice(0, 1000), answers);
+      const lines = match
+        ? [
+            `🧪 A customer would get:\n${await fillAnswer(match.answer)}`,
+            match.alertOwner ? "It would also message you and open a ticket." : "It would not alert you.",
+          ]
+        : ["🧪 No answer matches. A customer would be told you were asked, and you would get a hand-off message."];
+      await send(ownerChat, [...lines, "(Test only: nothing was sent or saved.)"].join("\n\n"));
+      return;
+    }
     const customerChat = message.reply_to_message?.text?.match(chatMarker)?.[1];
     if (!customerChat) {
-      await send(ownerChat, "To answer a customer, reply to their message above.");
+      await send(
+        ownerChat,
+        "To answer a customer, reply to their message above. To try a question as a customer, type /test and the question.",
+      );
     } else if (!message.text) {
       await send(ownerChat, "I can send text only for now.");
     } else {

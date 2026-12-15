@@ -204,6 +204,9 @@ A bot that answers simple questions on Telegram, and calls you when it cannot.
 - Answers marked **Tells you too** are for problems: the bot sends the answer, then also messages you and opens a
   ticket in Support, so you finish the job. Tick **Also tell me on Telegram** on any answer to do the same.
 - You can write {phone}, {address}, {email} or {shop} in an answer. The bot fills them in from Settings.
+- To try the bot yourself, write `/test` and a question to it, for example `/test where is my order`. It shows you
+  what a customer would get. Nothing is sent to anyone and no ticket is made. (Your own Telegram account is the
+  owner, so it is never treated as a customer.)
 - If the bot has no answer, it tells the customer "I have asked the owner", and you get a Telegram message from the
   bot. **Reply to that message** and your reply goes to the customer. The question also appears in Support.
 - It needs a one-time setup: make a bot with @BotFather, give its token to your developer, press **Connect** in
