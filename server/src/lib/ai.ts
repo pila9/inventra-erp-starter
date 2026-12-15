@@ -40,7 +40,9 @@ export async function askAi(system: string, question: string): Promise<string | 
       },
     );
     if (!response.ok) {
-      console.error(`The AI refused the question: HTTP`, response.status);
+      // The reply explains the problem (a retired model, a bad key). It never holds the key.
+      const why = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
+      console.error("The AI refused the question: HTTP", response.status, why?.error?.message?.slice(0, 160) ?? "");
       return null;
     }
     const body = (await response.json().catch(() => null)) as {
