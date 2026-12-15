@@ -373,6 +373,11 @@ test("when no keyword matches, the AI answers from the shop facts and the owner 
     assert.equal(aiCalls[0].headers["x-goog-api-key"], "ai-test-key");
     const rules = aiCalls[0].body.systemInstruction.parts[0].text;
     assert.match(rules, /Never promise a refund/);
+    assert.match(
+      rules,
+      /written in Khmer .* write your WHOLE reply in natural, polite Khmer/,
+      "Khmer questions get Khmer replies",
+    );
     assert.match(rules, /transaction number/, "the shop's own answers are the facts");
 
     // A keyword match never needs the AI.
