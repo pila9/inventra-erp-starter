@@ -92,6 +92,11 @@ function OrderCard({ order, khqr, banks, business, onChanged }) {
         ))}
       </ul>
       <footer>
+        {order.discountCode && (
+          <span className="order-discount">
+            Promo code {order.discountCode} <b>-{formatMoney(order.discountAmount)}</b>
+          </span>
+        )}
         {order.paid && !order.refund && <span className="status-badge fulfilled">Payment received</span>}
         <span>
           Total <b>{formatMoney(order.totalAmount)}</b>

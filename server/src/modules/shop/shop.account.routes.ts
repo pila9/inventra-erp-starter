@@ -217,6 +217,8 @@ shopAccountRouter.get(
         status: order.status,
         createdAt: order.createdAt,
         totalAmount: order.totalAmount,
+        discountCode: order.discountCode,
+        discountAmount: order.discountAmount,
         paid: Boolean(order.paidAt),
         paymentIssue: order.paymentIssue,
         canRequestRefund: canRequestRefund(order),

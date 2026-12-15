@@ -457,6 +457,17 @@ class _OrderCard extends StatelessWidget {
                 ),
               ),
             const Divider(),
+            if (order.discountCode.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Promo code ${order.discountCode}'),
+                    Text('-${money(order.discountAmount)}'),
+                  ],
+                ),
+              ),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [

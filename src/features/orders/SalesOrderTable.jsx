@@ -61,6 +61,11 @@ export function SalesOrderTable({
                 </td>
                 <td data-label="Total">
                   <b>{formatMoney(order.totalAmount)}</b>
+                  {order.discountCode && (
+                    <small className="payment-tag paid">
+                      Code {order.discountCode} took off {formatMoney(order.discountAmount)}
+                    </small>
+                  )}
                 </td>
                 <td data-label="Status">
                   <StatusBadge status={order.status} labels={orderStatusLabels} />

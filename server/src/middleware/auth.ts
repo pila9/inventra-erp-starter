@@ -11,6 +11,7 @@ const modulePrefixes: [string, AccessModule][] = [
   ["/api/products", "INVENTORY"],
   ["/api/production", "PRODUCTION"],
   ["/api/orders", "ORDERS"],
+  ["/api/promos", "PROMOTIONS"],
   ["/api/reports", "REPORTS"],
   ["/api/users", "USER_ACCESS"],
   ["/api/activity", "USER_ACCESS"],

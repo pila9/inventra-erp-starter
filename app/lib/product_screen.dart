@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'api.dart';
 import 'models.dart';
+import 'share_widgets.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -41,7 +43,15 @@ class _ProductScreenState extends State<ProductScreen> {
     final item = widget.item;
     final chosen = _chosen;
     return Scaffold(
-      appBar: AppBar(title: Text(item.name, overflow: TextOverflow.ellipsis)),
+      appBar: AppBar(
+        title: Text(item.name, overflow: TextOverflow.ellipsis),
+        actions: [
+          ShareButton(
+            title: item.name,
+            link: productLink(chosen?.id ?? item.id),
+          ),
+        ],
+      ),
       body: ListView(
         children: [
           AspectRatio(

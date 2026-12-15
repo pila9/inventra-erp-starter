@@ -26,6 +26,9 @@ class ApiError implements Exception {
 String absoluteUrl(String path) =>
     path.startsWith('http') ? path : '$siteUrl$path';
 
+/// The web address that opens this product on the shop, for sharing with a friend.
+String productLink(int productId) => '$siteUrl/shop#product/$productId';
+
 class ShopApi {
   ShopApi({http.Client? client, FlutterSecureStorage? storage})
     : _client = client ?? http.Client(),
@@ -194,12 +197,14 @@ class ShopApi {
     required String address,
     required String payment,
     String notes = '',
+    String? promoCode,
   }) async {
     final data = await _send('POST', '/shop/orders', {
       'phone': phone,
       'address': address,
       'payment': payment,
       'notes': notes,
+      'promoCode': ?promoCode,
       'items': [
         for (final e in quantities.entries)
           {'productId': e.key, 'quantity': e.value},
@@ -210,7 +215,21 @@ class ShopApi {
       data['orderNumber'] as String,
       (data['totalAmount'] as num).toDouble(),
       payment,
+      discountCode: (data['discountCode'] ?? '') as String,
+      discountAmount: (data['discountAmount'] as num? ?? 0).toDouble(),
     );
+  }
+
+  /// Asks what a promo code would take off this bag. Throws an [ApiError] in plain words when it cannot be used.
+  Future<PromoQuote> checkPromo(String code, Map<int, int> quantities) async {
+    final data = await _send('POST', '/shop/promo/check', {
+      'code': code,
+      'items': [
+        for (final e in quantities.entries)
+          {'productId': e.key, 'quantity': e.value},
+      ],
+    }) as Map<String, dynamic>;
+    return PromoQuote.fromJson(data);
   }
 
   /// A new ABA PayWay QR code for an order.

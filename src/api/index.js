@@ -66,6 +66,13 @@ export const ordersApi = {
   removeRefund: (id) => api(`/orders/${id}/refund`, { method: "DELETE" }),
 };
 
+export const promosApi = {
+  list: () => api("/promos"),
+  create: (input) => post("/promos", input),
+  update: (id, input) => patch(`/promos/${id}`, input),
+  remove: (id) => remove(`/promos/${id}`),
+};
+
 export const customersApi = {
   list: () => api("/orders/customers"),
   create: (input) => post("/orders/customers", input),

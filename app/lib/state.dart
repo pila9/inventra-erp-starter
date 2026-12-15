@@ -20,6 +20,12 @@ class AppState extends ChangeNotifier {
 
   static const maxPerProduct = 10;
 
+  /// The promo code applied to the bag, as the server last priced it.
+  PromoQuote? promo;
+  String? promoError;
+  bool checkingPromo = false;
+  String _promoBagKey = '';
+
   /// Set when a screen wants the main tabs to show another tab (2 = bag). The root screen clears it.
   int? goToTab;
 
@@ -74,6 +80,8 @@ class AppState extends ChangeNotifier {
     await api.logout();
     customer = null;
     bag.clear();
+    promo = null;
+    promoError = null;
     notifyListeners();
   }
 
@@ -109,7 +117,7 @@ class AppState extends ChangeNotifier {
       1,
       maxPerProduct,
     );
-    notifyListeners();
+    _bagChanged();
   }
 
   void setQuantity(int id, int quantity) {
@@ -117,6 +125,69 @@ class AppState extends ChangeNotifier {
       bag.remove(id);
     } else {
       bag[id] = quantity.clamp(1, maxPerProduct);
+    }
+    _bagChanged();
+  }
+
+  // --- Promo code ---
+
+  String get _bagKey {
+    final entries = bag.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    return entries.map((e) => '${e.key}x${e.value}').join(',');
+  }
+
+  /// True when the discount was priced for the bag as it is now.
+  bool get promoIsCurrent => promo != null && _promoBagKey == _bagKey;
+
+  /// What the customer will pay: the server's total with a code, else the bag price.
+  double get bagPayable => promoIsCurrent ? promo!.total : bagTotal;
+
+  /// Tries a code. Returns true when the server accepted it.
+  Future<bool> applyPromo(String code) async {
+    promoError = null;
+    checkingPromo = true;
+    notifyListeners();
+    final key = _bagKey;
+    try {
+      promo = await api.checkPromo(code.trim(), Map.of(bag));
+      _promoBagKey = key;
+      return true;
+    } on ApiError catch (error) {
+      promoError = error.message;
+      return false;
+    } finally {
+      checkingPromo = false;
+      notifyListeners();
+    }
+  }
+
+  void removePromo() {
+    promo = null;
+    promoError = null;
+    notifyListeners();
+  }
+
+  void _bagChanged() {
+    notifyListeners();
+    if (promo != null) _refreshPromo();
+  }
+
+  /// The bag changed, so the server prices the code again, and the code is dropped if it no longer fits.
+  Future<void> _refreshPromo() async {
+    final key = _bagKey;
+    if (bag.isEmpty) return removePromo();
+    try {
+      final quote = await api.checkPromo(promo!.code, Map.of(bag));
+      if (key == _bagKey && promo != null) {
+        promo = quote;
+        _promoBagKey = key;
+      }
+    } on ApiError catch (error) {
+      if (key == _bagKey) {
+        promo = null;
+        promoError = error.message;
+      }
     }
     notifyListeners();
   }
@@ -133,8 +204,11 @@ class AppState extends ChangeNotifier {
       address: address,
       payment: payment,
       notes: notes,
+      promoCode: promoIsCurrent ? promo!.code : null,
     );
     bag.clear();
+    promo = null;
+    promoError = null;
     // The server remembers the delivery details for next time.
     customer = Customer(
       name: customer!.name,

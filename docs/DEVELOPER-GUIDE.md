@@ -100,6 +100,7 @@ tests/server, tests/web API tests and pure-function tests
 | `production` | Production orders (consume materials, add finished goods) |
 | `reports` | Sales reports and analysis |
 | `support` | Tickets and replies |
+| `promos` | Promo codes: staff CRUD (`/api/promos`, permission `PROMOTIONS`) and the rules in `promos.service.ts` (`checkPromo`, `claimPromo`, `discountFor`) |
 | `settings` | Business details, KHQR code, bank accounts, contact links |
 | `payments` | ABA PayWay client (`payway.api.ts`) and order logic (`payway.service.ts`) |
 | `shop` | Everything the customer side calls (see §6) |
@@ -164,7 +165,8 @@ console settings do not change: the redirect address is still the server's own `
 | --- | --- | --- |
 | GET | `/` | Catalog (Finished Goods with a `shopCategory`, no stock numbers), business info, slides, banks, `social`, `payway` flags |
 | GET | `/images/:id`, `/slides/:id`, `/khqr` | Pictures |
-| POST | `/orders` | Place an order (signed-in customer) |
+| POST | `/orders` | Place an order (signed-in customer). Optional `promoCode`; the server re-checks it and works out the discount. The reply has `totalAmount` (what is paid), `discountCode`, `discountAmount` |
+| POST | `/promo/check` | `{ code, items }` → `{ code, type, value, subtotal, discount, total }`, or a plain-English 400. Signed-in customer, 30 tries per 15 minutes per address. Counts nothing |
 | POST | `/messages` | Contact form → creates a Support ticket |
 | POST | `/register`, `/login`, `/logout`, `/password`; GET/PATCH `/` | Account (phone/email) |
 | GET | `/orders` | My orders |
@@ -176,7 +178,8 @@ console settings do not change: the redirect address is still the server's own `
 | Model | Notes |
 | --- | --- |
 | `Product`, `ProductImage` | `shopCategory != ""` and `category = "Finished Good"` → listed in the shop. Photo stored as a base64 data URL (≤ ~280 KB after browser resize) |
-| `SalesOrder`, `SalesOrderItem` | Item/price snapshots. Work status (`OPEN/PROCESSING/FULFILLED/CANCELLED`) and money fields (`paidAt`, `paymentIssue`, `paymentRef`, refund fields, `restockedAt`) are independent |
+| `PromoCode` | `code` (unique, upper-case), `type` `PERCENT`/`FIXED`, `value`, `minOrderAmount`, `startsAt`/`endsAt`, `maxUses` (empty = no limit), `oncePerCustomer`, `active`, `usedCount`. Orders do not point at it (they copy `discountCode` and `discountAmount`), so deleting a code never changes an order |
+| `SalesOrder`, `SalesOrderItem` | Item/price snapshots. `discountCode` and `discountAmount` record a promo code; `totalAmount` is always what the customer pays, so PayWay, refunds, reports and alerts need no special case. Work status (`OPEN/PROCESSING/FULFILLED/CANCELLED`) and money fields (`paidAt`, `paymentIssue`, `paymentRef`, refund fields, `restockedAt`) are independent |
 | `PaywayPayment` | One per order: transaction id, QR, deeplink, expiry |
 | `Customer` | Staff-side customer records |
 | `ShopCustomer`, `ShopSession` | Shop accounts |
@@ -264,6 +267,20 @@ npm run verify         # lint + format check + tests + build (same as CI)
 **Change what a shop section is called** → `shopSections` in **both** `products.schema.ts` and
 `src/constants/labels.js`, plus the heading matcher in `importProducts.js`.
 
+**Promo codes.** `createOrder` (`orders.service.ts`) prices the items from the database, then calls `claimPromo` inside one
+transaction: it re-checks every rule, adds one to `usedCount` with a single `UPDATE ... WHERE usedCount < maxUses`
+(so two orders racing for the last use cannot both win), and, for `oncePerCustomer`, counts the customer's other orders
+with the code again after that update holds the code's row. If the order then fails, the transaction rolls back and the
+use is not counted. The discount is `discountFor`: percent or dollars, never more than the goods cost. Customers
+type the code in any case; it is stored upper-case, and the code cannot be edited after creation. To add a new kind of rule,
+change `checkPromo`, `parsePromo` (`promos.schema.ts`), the admin form (`PromoFormModal.jsx`) and the tests
+in `tests/server/promo.test.ts`. Both clients ask `/promo/check` again whenever the bag changes and never compute a
+discount themselves.
+
+**Share product.** Web: `ShareButton.jsx` (share sheet, else copy; link is `<origin>/shop#product/<id>`). App:
+`share_widgets.dart` (bottom sheet with "Copy link" and the phone's share sheet through `share_plus`; link is
+`API_URL` + `/shop#product/<id>`).
+
 **Add a payment method** → shop side: option in `CartPage.jsx` and instructions component; server side:
 `shop.schema.ts` allowed values; admin side: `paymentState.js` if it changes how "paid" is decided.
 
@@ -296,6 +313,7 @@ script that uses `hashPassword` from `lib/password.ts`, then delete that user's 
   admin next checks it.
 - Photos are stored in the database (fine for hundreds of products; move to object storage if it grows).
 - Activity log has no retention or export yet.
+- Promo codes: a cancelled order does not give a use back to `maxUses` (it does for `oncePerCustomer`). **Referral codes** ("give a friend a code") are not built. Codes cannot yet be limited to some products or sections.
 
 ## 15. Customer phone app (`app/`)
 
@@ -308,7 +326,8 @@ cash on delivery or KHQR, sign-in or sign-up with phone, email, Google or Facebo
 | `api.dart` | All server calls. Keeps the token in the phone's secure storage. `API_URL` sets the server. |
 | `models.dart` | Data classes and `groupProducts` (a copy of `src/shop/catalog.js`; change both together). |
 | `state.dart` | Shared state: catalog, signed-in customer, bag. |
-| `*_screen.dart`, `widgets.dart`, `theme.dart` | Screens and the pink "Peace LiLy" look. |
+| `share_widgets.dart` | The Share button on a product (copy link or the phone's share sheet). |
+| `*_screen.dart`, `widgets.dart`, `theme.dart` | Screens and the pink "Peace LiLy" look. The bag has the promo code box (`PromoBox` in `bag_screen.dart`; state in `state.dart`). |
 
 Run it (Flutter is installed with `brew install --cask flutter`):
 

@@ -75,6 +75,18 @@ export function describeChange(method: string, path: string, body: Body, names: 
     if (found) return { action: found[2], area: "Orders", summary: `${found[1]} ${order}` };
   }
 
+  // Promo codes
+  if (is("POST", /^\/promos$/))
+    return { action: "ADD", area: "Promotions", summary: `Added promo code ${text(body.code).toUpperCase()}` };
+  if (is("PATCH", /^\/promos\/\d+$/))
+    return {
+      action: "EDIT",
+      area: "Promotions",
+      summary: `Edited promo code ${text(body.code).toUpperCase() || `#${id}`}`,
+    };
+  if (is("DELETE", /^\/promos\/\d+$/))
+    return { action: "DELETE", area: "Promotions", summary: `Deleted promo code #${id}` };
+
   // Production
   if (is("POST", /^\/production\/orders$/))
     return { action: "ADD", area: "Production", summary: "Planned a production order" };

@@ -8,6 +8,8 @@ export type SalesOrderInput = {
   items: { productId: number; quantity: number }[];
   /** Only the online shop sets this, after checking the customer's session. */
   shopCustomerId?: number;
+  /** Only the online shop sets this. The server decides the discount, never the browser. */
+  promoCode?: string;
 };
 
 export function parseSalesOrder(value: unknown): Parsed<SalesOrderInput> {
