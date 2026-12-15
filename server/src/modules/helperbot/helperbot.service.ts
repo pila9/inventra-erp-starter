@@ -23,17 +23,43 @@ export function secretMatches(token: string, received: unknown) {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-type Answer = { id: number; keywords: string; answer: string };
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Whether a customer's message has this word. English words must start a word ("ship" finds "shipping", but "hi"
+ * does not find "this"), and words of 3 letters or fewer must be a whole word. Khmer has no spaces, so any other
+ * writing is matched anywhere in the message.
+ */
+export function hasWord(message: string, word: string) {
+  if (!/^[a-z0-9 '’-]+$/.test(word)) return message.includes(word);
+  const end = word.length <= 3 ? "($|[^a-z0-9])" : "";
+  return new RegExp(`(^|[^a-z0-9])${escapeRegExp(word)}${end}`).test(message);
+}
+
+type Answer = { id: number; keywords: string; answer: string; alertOwner?: boolean };
 
 /** The answer whose words appear most often in the message, or null. Ties go to the oldest answer. */
-export function findAnswer(text: string, answers: Answer[]) {
+export function findAnswer<T extends Answer>(text: string, answers: T[]) {
   const message = text.toLowerCase();
-  let best: { answer: Answer; hits: number } | null = null;
+  let best: { answer: T; hits: number } | null = null;
   for (const answer of answers) {
-    const hits = answer.keywords.split(",").filter((word) => word.trim() && message.includes(word.trim())).length;
+    const hits = answer.keywords.split(",").filter((word) => word.trim() && hasWord(message, word.trim())).length;
     if (hits > (best?.hits ?? 0)) best = { answer, hits };
   }
   return best?.answer ?? null;
+}
+
+/** Fills {phone}, {address}, {email} and {shop} in an answer from Settings, so it stays up to date. */
+export async function fillAnswer(answer: string) {
+  if (!answer.includes("{")) return answer;
+  const settings = await prisma.appSettings.findUnique({ where: { id: 1 } });
+  const values: Record<string, string> = {
+    phone: settings?.phone ?? "",
+    address: settings?.address ?? "",
+    email: settings?.contactEmail ?? "",
+    shop: settings?.businessName ?? "",
+  };
+  return answer.replace(/\{(phone|address|email|shop)\}/g, (_, key: string) => values[key] || "our shop");
 }
 
 const personName = (from: TelegramMessage["from"]) =>
@@ -45,9 +71,9 @@ const telegramContact = (message: TelegramMessage) =>
 
 const chatMarker = /Chat: (-?\d+)/;
 
-export function handoffMessage(name: string, contact: string, chatId: number, text: string) {
+export function handoffMessage(name: string, contact: string, chatId: number, text: string, answered = false) {
   return [
-    "🤖 The helper bot could not answer this",
+    answered ? "🤖 The bot answered, but this may need you" : "🤖 The helper bot could not answer this",
     `From: ${name} (${contact})`,
     `Message: ${text}`.slice(0, 1500),
     `Chat: ${chatId}`,
@@ -99,25 +125,29 @@ export async function handleUpdate(update: TelegramUpdate) {
     return;
   }
   const found = findAnswer(text, answers);
-  if (found) {
-    await send(message.chat.id, found.answer);
-    return;
-  }
-
-  // The bot cannot answer: tell the customer, tell the owner, and keep a ticket in Support.
   const name = personName(message.from);
   const contact = telegramContact(message);
-  await prisma.supportTicket.create({
-    data: {
-      requester: name,
-      telegram: contact,
-      subject: text.split(/\r?\n/)[0].slice(0, 80),
-      category: "GENERAL",
-      description: text,
-    },
-  });
+  // Tells the owner, and keeps a ticket in Support so the problem is not forgotten.
+  const passToOwner = async (answered: boolean) => {
+    await prisma.supportTicket.create({
+      data: {
+        requester: name,
+        telegram: contact,
+        subject: text.split(/\r?\n/)[0].slice(0, 80),
+        category: "GENERAL",
+        description: text,
+      },
+    });
+    if (ownerChat) await send(ownerChat, handoffMessage(name, contact, message.chat.id, text, answered));
+  };
+
+  if (found) {
+    await send(message.chat.id, await fillAnswer(found.answer));
+    if (found.alertOwner) await passToOwner(true);
+    return;
+  }
   await send(message.chat.id, "Thank you! I have asked the owner. You will get a reply here soon.");
-  if (ownerChat) await send(ownerChat, handoffMessage(name, contact, message.chat.id, text));
+  await passToOwner(false);
 }
 
 /** Whether the bot is set up and Telegram is sending messages to us. For the admin page. */

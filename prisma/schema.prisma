@@ -307,6 +307,8 @@ model BotAnswer {
   keywords  String
   answer    String
   active    Boolean  @default(true)
+  /// For problems: after answering, also tell the owner on Telegram and open a Support ticket.
+  alertOwner Boolean @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }

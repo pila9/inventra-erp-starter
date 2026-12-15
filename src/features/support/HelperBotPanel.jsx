@@ -29,6 +29,11 @@ export function HelperBotPanel({ helperBot }) {
           </button>
         )}
         {bot.configured && (
+          <button className="secondary-button" type="button" onClick={helperBot.addStarter}>
+            Add starter answers
+          </button>
+        )}
+        {bot.configured && (
           <button className="secondary-button" type="button" onClick={() => setEditor({ answer: null })}>
             <Plus size={16} /> New answer
           </button>
@@ -37,8 +42,8 @@ export function HelperBotPanel({ helperBot }) {
       <p className={`bot-status ${bot.connected ? "on" : ""}`}>{status}</p>
       {bot.configured && bot.answers.length === 0 && (
         <p className="support-no-replies">
-          No answers yet. Add one, like delivery time or payment methods. Without answers, the bot passes every message
-          to you.
+          No answers yet. Press Add starter answers for ready-made ones (delivery, payment, refunds, promo codes and
+          more), then change them to suit your shop. Without answers, the bot passes every message to you.
         </p>
       )}
       {bot.answers.length > 0 && (
@@ -47,6 +52,7 @@ export function HelperBotPanel({ helperBot }) {
             <li key={answer.id} className={answer.active ? "" : "off"}>
               <div>
                 <b>{answer.keywords}</b>
+                {answer.alertOwner && <span className="bot-tag">Tells you too</span>}
                 <p>{answer.answer}</p>
               </div>
               <div className="production-actions">

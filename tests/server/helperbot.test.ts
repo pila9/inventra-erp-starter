@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { findAnswer, webhookSecret } from "../../server/src/modules/helperbot/helperbot.service.js";
+import { findAnswer, hasWord, webhookSecret } from "../../server/src/modules/helperbot/helperbot.service.js";
 import { cleanKeywords } from "../../server/src/modules/helperbot/helperbot.schema.js";
 
 // A throwaway database, set before the app is imported so development data is never touched.
@@ -201,4 +201,56 @@ test("Connect needs a public https address", async () => {
   const hook = sent.find((message) => message.method === "setWebhook");
   assert.equal(hook?.url, "https://shop.example/api/telegram/webhook");
   delete process.env.ADMIN_URL;
+});
+
+test("a short word must be a whole word, so 'hi' is not found in 'this'", () => {
+  assert.ok(hasWord("hi there", "hi"));
+  assert.ok(!hasWord("this is great", "hi"));
+  assert.ok(hasWord("is it shipping today", "ship"));
+  assert.ok(!hasWord("the relationship", "ship"));
+  assert.ok(hasWord("how long is it", "how long"));
+});
+
+test("the starter answers are added once, and each problem also reaches the owner", async () => {
+  const first = await call("POST", "/support/bot/starter", {});
+  assert.equal(first.status, 201);
+  assert.ok(first.body.added >= 10);
+  assert.equal((await call("POST", "/support/bot/starter", {})).body.added, 0, "pressing it twice adds nothing");
+  await (
+    await import("../../server/src/lib/prisma.js")
+  ).prisma.appSettings.upsert({
+    where: { id: 1 },
+    update: { phone: "012 345 678", address: "Street 1, Phnom Penh" },
+    create: { id: 1, phone: "012 345 678", address: "Street 1, Phnom Penh" },
+  });
+
+  const ask = async (chat: number, text: string) => {
+    sent = [];
+    await fromCustomer(chat, text);
+    return {
+      reply: String(sent.find((message) => message.chat_id === chat)?.text),
+      toOwner: sent.find((message) => String(message.chat_id) === OWNER)?.text,
+    };
+  };
+
+  const refund = await ask(2001, "My dress is damaged, I want a refund");
+  assert.match(refund.reply, /Ask for a refund/);
+  assert.match(String(refund.toOwner), /The bot answered, but this may need you/);
+  assert.match(String(refund.toOwner), /Chat: 2001/);
+
+  const delivery = await ask(2002, "How long does shipping take?");
+  assert.match(delivery.reply, /we call you to arrange delivery/);
+  assert.equal(delivery.toOwner, undefined, "a plain question does not bother the owner");
+
+  assert.match((await ask(2003, "promo code not working")).reply, /signed in/);
+  assert.match((await ask(2004, "I paid already, order SO-00012")).reply, /transaction number/);
+  assert.match((await ask(2005, "forgot my password")).reply, /cannot reset passwords/);
+  assert.match((await ask(2006, "hello")).reply, /^Hello!/);
+  assert.match((await ask(2007, "where are you")).reply, /012 345 678.*Street 1, Phnom Penh/);
+
+  const unknown = await ask(2008, "Do you sell face masks?");
+  assert.match(unknown.reply, /asked the owner/);
+  assert.match(String(unknown.toOwner), /could not answer this/);
+  const thanks = await ask(2009, "this is great, thank you");
+  assert.match(thanks.reply, /You are welcome/);
 });

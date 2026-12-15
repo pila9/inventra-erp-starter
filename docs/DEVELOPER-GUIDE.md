@@ -373,6 +373,11 @@ A second bot, for customers (the first one only sends alerts to the owner). Code
   words wins). No match: the customer is told the owner was asked, a Support ticket is made (telegram = @username or
   the chat number), and the owner gets a message ending in `Chat: <id>`. The owner **replies to that message** and
   the bot sends the reply to that chat. Nothing is stored for this: the chat id travels in the message text.
+- Matching: English keywords must start a word (`ship` finds `shipping`, `hi` does not find `this`); words of 3
+  letters or fewer must be whole words; other writing (Khmer) matches anywhere. The older answer wins a tie.
+- `alertOwner` answers send the answer, then open a ticket and message the owner (problems). `POST /api/support/bot/starter`
+  adds the ready-made list in `helperbot.starter.ts` (skips ones already there). `{phone}` `{address}` `{email}`
+  `{shop}` in an answer come from Settings.
 - Limits: text only; 30 messages per chat per 15 minutes; private chats only.
 - Admin API (Support permission): `GET /api/support/bot`, `POST /api/support/bot/connect`,
   `POST|PATCH|DELETE /api/support/bot/answers`.

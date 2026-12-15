@@ -109,6 +109,8 @@ export function describeChange(method: string, path: string, body: Body, names: 
     return { action: "EDIT", area: "Support", summary: `Changed helper bot answer #${id}` };
   if (is("DELETE", /^\/support\/bot\/answers\/\d+$/))
     return { action: "DELETE", area: "Support", summary: `Deleted helper bot answer #${id}` };
+  if (is("POST", /^\/support\/bot\/starter$/))
+    return { action: "ADD", area: "Support", summary: "Added the starter helper bot answers" };
   if (is("POST", /^\/support\/bot\/connect$/))
     return { action: "ACTION", area: "Support", summary: "Connected the helper bot to Telegram" };
 

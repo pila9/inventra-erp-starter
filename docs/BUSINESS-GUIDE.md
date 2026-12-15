@@ -198,6 +198,12 @@ A bot that answers simple questions on Telegram, and calls you when it cannot.
 
 - Customers write to the bot. If their message has one of the words you set (like "delivery"), the bot sends your
   answer. Set the words and answers in **Support → Telegram helper bot → New answer**.
+- Press **Add starter answers** for 13 ready-made ones: delivery, payment, how to order, promo codes, contact, and
+  the usual problems (refund or damaged item, paid but not confirmed, change or cancel an order, where is my order,
+  forgot password, promo code not working). Change the words to suit your shop, and Khmer words can be added too.
+- Answers marked **Tells you too** are for problems: the bot sends the answer, then also messages you and opens a
+  ticket in Support, so you finish the job. Tick **Also tell me on Telegram** on any answer to do the same.
+- You can write {phone}, {address}, {email} or {shop} in an answer. The bot fills them in from Settings.
 - If the bot has no answer, it tells the customer "I have asked the owner", and you get a Telegram message from the
   bot. **Reply to that message** and your reply goes to the customer. The question also appears in Support.
 - It needs a one-time setup: make a bot with @BotFather, give its token to your developer, press **Connect** in

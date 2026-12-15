@@ -36,6 +36,16 @@ export function useHelperBot({ notify, confirm }) {
     }
   }
 
+  async function addStarter() {
+    try {
+      const { added, answers } = await helperBotApi.addStarter();
+      setData((current) => ({ ...current, answers }));
+      notify(added ? `${added} starter answers added` : "You already have all the starter answers");
+    } catch (error) {
+      notify(error.message);
+    }
+  }
+
   async function connect() {
     try {
       const status = await helperBotApi.connect();
@@ -46,5 +56,5 @@ export function useHelperBot({ notify, confirm }) {
     }
   }
 
-  return { ...bot, addAnswer, updateAnswer, removeAnswer, connect };
+  return { ...bot, addAnswer, updateAnswer, removeAnswer, addStarter, connect };
 }

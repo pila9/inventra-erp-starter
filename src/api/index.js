@@ -101,6 +101,7 @@ export const supportApi = {
 export const helperBotApi = {
   get: () => api("/support/bot"),
   connect: () => post("/support/bot/connect"),
+  addStarter: () => post("/support/bot/starter"),
   createAnswer: (input) => post("/support/bot/answers", input),
   updateAnswer: (id, input) => patch(`/support/bot/answers/${id}`, input),
   removeAnswer: (id) => remove(`/support/bot/answers/${id}`),

@@ -4,7 +4,8 @@ import { HttpError } from "../../lib/httpError.js";
 import { enforceRateLimit } from "../../lib/rateLimit.js";
 import { prisma } from "../../lib/prisma.js";
 import { requireId, route, valid } from "../../lib/route.js";
-import { parseBotAnswer } from "./helperbot.schema.js";
+import { cleanKeywords, parseBotAnswer } from "./helperbot.schema.js";
+import { starterAnswers } from "./helperbot.starter.js";
 import { botStatus, connectBot, handleUpdate, secretMatches, type TelegramUpdate } from "./helperbot.service.js";
 
 /** Public: Telegram calls this with every message sent to the helper bot. Checked by a secret header. */
@@ -57,6 +58,21 @@ helperBotAdminRouter.post(
   "/answers",
   route(async (request, response) => {
     response.status(201).json(await prisma.botAnswer.create({ data: valid(parseBotAnswer(request.body)) }));
+  }),
+);
+
+/** Adds the ready-made answers. Ones staff already have (same words) are skipped, so it is safe to press twice. */
+helperBotAdminRouter.post(
+  "/starter",
+  route(async (_request, response) => {
+    const existing = new Set((await prisma.botAnswer.findMany({ select: { keywords: true } })).map((a) => a.keywords));
+    const missing = starterAnswers.filter((starter) => !existing.has(cleanKeywords(starter.keywords).join(", ")));
+    for (const starter of missing) {
+      await prisma.botAnswer.create({ data: { ...starter, keywords: cleanKeywords(starter.keywords).join(", ") } });
+    }
+    response
+      .status(201)
+      .json({ added: missing.length, answers: await prisma.botAnswer.findMany({ orderBy: { id: "asc" } }) });
   }),
 );
 

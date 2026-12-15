@@ -7,11 +7,12 @@ CREATE TABLE IF NOT EXISTS "BotAnswer" (
   "keywords" TEXT NOT NULL,
   "answer" TEXT NOT NULL,
   "active" BOOLEAN NOT NULL DEFAULT true,
+  "alertOwner" BOOLEAN NOT NULL DEFAULT false,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updatedAt" TIMESTAMP(3) NOT NULL,
   CONSTRAINT "BotAnswer_pkey" PRIMARY KEY ("id")
 );
 COMMIT;
 
--- Check afterwards (expect 6 rows):
+-- Check afterwards (expect 7 rows):
 -- SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'BotAnswer';
