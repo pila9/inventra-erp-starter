@@ -13,9 +13,11 @@ export function HelperBotPanel({ helperBot }) {
   const name = bot.username ? `@${bot.username}` : "Your bot";
   const status = !bot.configured
     ? "Not set up yet. The bot token has not been added to the website (see the Developer guide, Telegram helper bot)."
-    : !bot.connected
-      ? `${name} is ready. Press Connect so customers' messages reach it.`
-      : `Connected. Customers who message ${name} get answers, and you are asked when it cannot answer.`;
+    : bot.problem
+      ? `Telegram does not accept the saved token. ${bot.problem} Copy it again from @BotFather (/mybots, your bot, API Token), save it in Vercel and redeploy.`
+      : !bot.connected
+        ? `${name} is ready. Press Connect so customers' messages reach it.`
+        : `Connected. Customers who message ${name} get answers, and you are asked when it cannot answer.`;
 
   return (
     <section className="production-card support-card helper-bot">

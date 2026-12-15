@@ -6,7 +6,12 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { findAnswer, hasWord, webhookSecret } from "../../server/src/modules/helperbot/helperbot.service.js";
+import {
+  findAnswer,
+  hasWord,
+  tokenProblem,
+  webhookSecret,
+} from "../../server/src/modules/helperbot/helperbot.service.js";
 import { cleanKeywords } from "../../server/src/modules/helperbot/helperbot.schema.js";
 
 // A throwaway database, set before the app is imported so development data is never touched.
@@ -253,4 +258,15 @@ test("the starter answers are added once, and each problem also reaches the owne
   assert.match(String(unknown.toOwner), /could not answer this/);
   const thanks = await ask(2009, "this is great, thank you");
   assert.match(thanks.reply, /You are welcome/);
+});
+
+test("tokenProblem explains a wrong token without showing it", () => {
+  const real = "123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw";
+  assert.equal(tokenProblem(real), "");
+  assert.match(tokenProblem(`bot${real}`), /starts with the word bot/);
+  assert.match(tokenProblem(`"${real}"`), /quote marks/);
+  assert.match(tokenProblem(`${real}\nUse this token`), /space or line break/);
+  assert.match(tokenProblem("https://t.me/herbalbeautytea_bot"), /link/);
+  assert.match(tokenProblem("abc"), /no colon/);
+  assert.ok(!tokenProblem(`bot${real}`).includes(real));
 });
