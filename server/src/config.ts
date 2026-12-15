@@ -69,7 +69,7 @@ export const config = {
     return {
       provider,
       key,
-      model: process.env.AI_MODEL?.trim() || (provider === "gemini" ? "gemini-2.5-flash" : "gpt-4o-mini"),
+      model: process.env.AI_MODEL?.trim() || (provider === "gemini" ? "gemini-3.5-flash-lite" : "gpt-4o-mini"),
       baseUrl: (process.env.AI_BASE_URL?.trim() || "https://api.openai.com/v1").replace(/\/+$/, ""),
       dailyLimit: limit > 0 ? limit : 200,
     };

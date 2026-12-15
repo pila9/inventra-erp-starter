@@ -385,7 +385,7 @@ A second bot, for customers (the first one only sends alerts to the owner). Code
   per answer. `POST /api/support/bot/starter` matches an existing answer by its first word and only appends missing
   words (Khmer ones live in `helperbot.starter.ts`).
 - AI fallback (`server/src/lib/ai.ts`, `aiAnswer` in the service): only when no keyword matches and `AI_API_KEY` is set.
-  `AI_PROVIDER` is `gemini` (default, `AI_MODEL` default `gemini-2.5-flash`) or `openai` (any OpenAI-compatible company
+  `AI_PROVIDER` is `gemini` (default, `AI_MODEL` default `gemini-3.5-flash-lite`; Google retires models, so a 404 in the logs usually means set a current `AI_MODEL`) or `openai` (any OpenAI-compatible company
   with `AI_BASE_URL`). `AI_DAILY_LIMIT` (default 200) is counted in table `AiUsage` per Cambodia day. The prompt is the
   shop's own active answers plus Settings contact details, with rules (no promises, reply `HANDOFF` when unsure). A
   `HANDOFF`, a failure or the limit all fall back to the normal hand-off to the owner. Keys go in Vercel env only, read in
