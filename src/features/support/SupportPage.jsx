@@ -5,11 +5,12 @@ import { DataState, FormError } from "../../components/Feedback.jsx";
 import { CardHeader, PageHeading, StatCard } from "../../components/Page.jsx";
 import { supportStatusLabels } from "../../constants/labels.js";
 import { matchesQuery, supportTicketNumber } from "../../utils/format.js";
+import { HelperBotPanel } from "./HelperBotPanel.jsx";
 import { NewTicketModal } from "./NewTicketModal.jsx";
 import { TicketDetailModal } from "./TicketDetailModal.jsx";
 import { TicketTable } from "./TicketTable.jsx";
 
-export function SupportPage({ support }) {
+export function SupportPage({ support, helperBot }) {
   const { data: tickets, loading, error } = support;
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -62,6 +63,7 @@ export function SupportPage({ support }) {
         <StatCard icon={Clock} tone="planned-icon" label="Open / in progress" value={tickets.length - resolvedCount} />
         <StatCard icon={Check} tone="completed-icon" label="Resolved" value={resolvedCount} />
       </div>
+      <HelperBotPanel helperBot={helperBot} />
       <section className="production-card support-card">
         <CardHeader title="Support tickets" description="Review requests and reply to customers.">
           <button className="primary-button" type="button" onClick={() => setCreating(true)}>

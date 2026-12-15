@@ -1,6 +1,30 @@
 import { config } from "../config.js";
 
 /**
+ * Calls a Telegram bot method. Returns Telegram's answer, or null when it failed. Never throws. Only the kind of
+ * error is logged, because the address holds the bot token.
+ */
+export async function telegramCall<T = unknown>(token: string, method: string, payload: object = {}) {
+  try {
+    const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(5_000),
+    });
+    const body = (await response.json().catch(() => null)) as { ok?: boolean; result?: T } | null;
+    if (!response.ok || !body?.ok) {
+      console.error(`Telegram refused ${method}: HTTP`, response.status);
+      return null;
+    }
+    return { result: body.result as T };
+  } catch (error) {
+    console.error("Telegram is not answering:", error instanceof Error ? error.name : "unknown error");
+    return null;
+  }
+}
+
+/**
  * Sends a message to the shop owner's Telegram. Does nothing when Telegram is not set up, and never throws:
  * a payment must not fail because Telegram is down. Await it, as serverless stops work after the response.
  */

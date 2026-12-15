@@ -47,6 +47,15 @@ export const config = {
     return botToken && chatId ? { botToken, chatId } : null;
   },
   /**
+   * The customer-facing Telegram helper bot, or null when not set up. It is a separate bot from the alert bot
+   * (made with @BotFather), so customers chat with it and the owner's alerts stay private.
+   * The secret Telegram sends back with every message is worked out from the token, so no second setting is needed.
+   */
+  get helperBot() {
+    const token = process.env.TELEGRAM_HELPER_BOT_TOKEN?.trim();
+    return token ? { token } : null;
+  },
+  /**
    * Shared accounts behind the sign-in screen's demo buttons (src/config/demoLogins.js).
    * Visitors must not be able to break them. The same switch that hides the buttons unlocks them.
    */

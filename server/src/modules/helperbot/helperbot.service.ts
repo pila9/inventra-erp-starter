@@ -1,0 +1,182 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { config } from "../../config.js";
+import { prisma } from "../../lib/prisma.js";
+import { telegramCall } from "../../lib/telegram.js";
+
+type TelegramMessage = {
+  message_id: number;
+  text?: string;
+  chat: { id: number; type: string };
+  from?: { id: number; first_name?: string; last_name?: string; username?: string; is_bot?: boolean };
+  reply_to_message?: { text?: string };
+};
+export type TelegramUpdate = { update_id?: number; message?: TelegramMessage };
+
+/** What Telegram sends back with every message, so we know it really came from Telegram. */
+export const webhookSecret = (token: string) =>
+  createHmac("sha256", token).update("inventra-helper-webhook").digest("hex");
+
+export function secretMatches(token: string, received: unknown) {
+  if (typeof received !== "string") return false;
+  const expected = Buffer.from(webhookSecret(token));
+  const actual = Buffer.from(received);
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Whether a customer's message has this word. English words must start a word ("ship" finds "shipping", but "hi"
+ * does not find "this"), and words of 3 letters or fewer must be a whole word. Khmer has no spaces, so any other
+ * writing is matched anywhere in the message.
+ */
+export function hasWord(message: string, word: string) {
+  if (!/^[a-z0-9 '’-]+$/.test(word)) return message.includes(word);
+  const end = word.length <= 3 ? "($|[^a-z0-9])" : "";
+  return new RegExp(`(^|[^a-z0-9])${escapeRegExp(word)}${end}`).test(message);
+}
+
+type Answer = { id: number; keywords: string; answer: string; alertOwner?: boolean };
+
+/** The answer whose words appear most often in the message, or null. Ties go to the oldest answer. */
+export function findAnswer<T extends Answer>(text: string, answers: T[]) {
+  const message = text.toLowerCase();
+  let best: { answer: T; hits: number } | null = null;
+  for (const answer of answers) {
+    const hits = answer.keywords.split(",").filter((word) => word.trim() && hasWord(message, word.trim())).length;
+    if (hits > (best?.hits ?? 0)) best = { answer, hits };
+  }
+  return best?.answer ?? null;
+}
+
+/** Fills {phone}, {address}, {email} and {shop} in an answer from Settings, so it stays up to date. */
+export async function fillAnswer(answer: string) {
+  if (!answer.includes("{")) return answer;
+  const settings = await prisma.appSettings.findUnique({ where: { id: 1 } });
+  const values: Record<string, string> = {
+    phone: settings?.phone ?? "",
+    address: settings?.address ?? "",
+    email: settings?.contactEmail ?? "",
+    shop: settings?.businessName ?? "",
+  };
+  return answer.replace(/\{(phone|address|email|shop)\}/g, (_, key: string) => values[key] || "our shop");
+}
+
+const personName = (from: TelegramMessage["from"]) =>
+  [from?.first_name, from?.last_name].filter(Boolean).join(" ") || "Telegram customer";
+
+/** The ticket's way to reach them: their @username, or the chat number when they have none. */
+const telegramContact = (message: TelegramMessage) =>
+  message.from?.username ? `@${message.from.username}` : `chat ${message.chat.id}`;
+
+const chatMarker = /Chat: (-?\d+)/;
+
+export function handoffMessage(name: string, contact: string, chatId: number, text: string, answered = false) {
+  return [
+    answered ? "🤖 The bot answered, but this may need you" : "🤖 The helper bot could not answer this",
+    `From: ${name} (${contact})`,
+    `Message: ${text}`.slice(0, 1500),
+    `Chat: ${chatId}`,
+    "↩️ Reply to this message to answer them here.",
+  ].join("\n");
+}
+
+async function greeting(answers: Answer[]) {
+  const settings = await prisma.appSettings.findUnique({ where: { id: 1 }, select: { businessName: true } });
+  const topics = answers.map((answer) => answer.keywords.split(",")[0].trim()).slice(0, 8);
+  return [
+    `Hello! I am the helper bot for ${settings?.businessName || "our shop"}.`,
+    topics.length ? `You can ask me about: ${topics.join(", ")}.` : "Ask me anything.",
+    "If I cannot answer, I will ask the owner and you will get a reply here.",
+  ].join("\n");
+}
+
+/** Handles one message sent to the helper bot. Never throws: Telegram would send the same message again. */
+export async function handleUpdate(update: TelegramUpdate) {
+  const helper = config.helperBot;
+  const message = update.message;
+  if (!helper || !message || message.chat.type !== "private" || message.from?.is_bot) return;
+  const send = (chatId: number | string, text: string) =>
+    telegramCall(helper.token, "sendMessage", { chat_id: chatId, text: text.slice(0, 4000) });
+  const ownerChat = process.env.TELEGRAM_CHAT_ID?.trim();
+
+  // The owner answering a customer: reply to the hand-off message.
+  if (ownerChat && String(message.chat.id) === ownerChat) {
+    const customerChat = message.reply_to_message?.text?.match(chatMarker)?.[1];
+    if (!customerChat) {
+      await send(ownerChat, "To answer a customer, reply to their message above.");
+    } else if (!message.text) {
+      await send(ownerChat, "I can send text only for now.");
+    } else {
+      const sent = await send(customerChat, message.text);
+      await send(ownerChat, sent ? "✅ Sent." : "Could not send. The customer may have stopped the bot.");
+    }
+    return;
+  }
+
+  if (!message.text) {
+    await send(message.chat.id, "I can read text only. Please type your question.");
+    return;
+  }
+  const text = message.text.trim().slice(0, 1000);
+  const answers = await prisma.botAnswer.findMany({ where: { active: true }, orderBy: { id: "asc" } });
+  if (/^\/start\b/i.test(text)) {
+    await send(message.chat.id, await greeting(answers));
+    return;
+  }
+  const found = findAnswer(text, answers);
+  const name = personName(message.from);
+  const contact = telegramContact(message);
+  // Tells the owner, and keeps a ticket in Support so the problem is not forgotten.
+  const passToOwner = async (answered: boolean) => {
+    await prisma.supportTicket.create({
+      data: {
+        requester: name,
+        telegram: contact,
+        subject: text.split(/\r?\n/)[0].slice(0, 80),
+        category: "GENERAL",
+        description: text,
+      },
+    });
+    if (ownerChat) await send(ownerChat, handoffMessage(name, contact, message.chat.id, text, answered));
+  };
+
+  if (found) {
+    await send(message.chat.id, await fillAnswer(found.answer));
+    if (found.alertOwner) await passToOwner(true);
+    return;
+  }
+  await send(message.chat.id, "Thank you! I have asked the owner. You will get a reply here soon.");
+  await passToOwner(false);
+}
+
+/** Whether the bot is set up and Telegram is sending messages to us. For the admin page. */
+export async function botStatus() {
+  const helper = config.helperBot;
+  if (!helper) return { configured: false, connected: false, username: "" };
+  const me = await telegramCall<{ username?: string }>(helper.token, "getMe");
+  const info = await telegramCall<{ url?: string }>(helper.token, "getWebhookInfo");
+  return {
+    configured: true,
+    connected: Boolean(info?.result.url),
+    username: me?.result.username ?? "",
+    reachable: Boolean(me),
+  };
+}
+
+/** Tells Telegram to send customer messages to this website. Needs a public https address. */
+export async function connectBot(origin: string) {
+  const helper = config.helperBot;
+  if (!helper) return { ok: false as const, message: "The helper bot is not set up yet. Add its token first." };
+  if (!origin.startsWith("https://")) {
+    return { ok: false as const, message: "Connect from your live website. Telegram needs a public https address." };
+  }
+  const done = await telegramCall(helper.token, "setWebhook", {
+    url: `${origin}/api/telegram/webhook`,
+    secret_token: webhookSecret(helper.token),
+    allowed_updates: ["message"],
+  });
+  return done
+    ? { ok: true as const }
+    : { ok: false as const, message: "Telegram did not accept the connection. Check the bot token and try again." };
+}

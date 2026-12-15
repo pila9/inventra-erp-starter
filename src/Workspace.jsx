@@ -19,6 +19,7 @@ import { useSalesReport } from "./features/reports/useSalesReport.js";
 import { SettingsPage } from "./features/settings/SettingsPage.jsx";
 import { defaultAppSettings, useSettings } from "./features/settings/useSettings.js";
 import { SupportPage } from "./features/support/SupportPage.jsx";
+import { useHelperBot } from "./features/support/useHelperBot.js";
 import { useSupport } from "./features/support/useSupport.js";
 import { UserAccessPage } from "./features/users/UserAccessPage.jsx";
 import { useTeam } from "./features/users/useTeam.js";
@@ -42,6 +43,7 @@ export function Workspace({ user, onUserSaved, onLogout }) {
   const inventory = useInventory({ notify, confirm });
   const settings = useSettings(notify);
   const support = useSupport(notify);
+  const helperBot = useHelperBot({ notify, confirm });
   const promos = usePromos({ notify, confirm });
   const salesReport = useSalesReport();
   const activity = useActivity({ active: currentView === "Activity" });
@@ -79,7 +81,7 @@ export function Workspace({ user, onUserSaved, onLogout }) {
     Order: salesOrders.load,
     Promotions: promos.load,
     "User Access": team.load,
-    Support: support.load,
+    Support: () => Promise.all([support.load(), helperBot.load()]),
     Setting: settings.load,
   };
 
@@ -130,7 +132,7 @@ export function Workspace({ user, onUserSaved, onLogout }) {
     Report: () => <ReportsPage salesReport={salesReport} />,
     Activity: () => <ActivityPage activity={activity} />,
     "User Access": () => <UserAccessPage team={team} currentUserId={user.id} />,
-    Support: () => <SupportPage support={support} />,
+    Support: () => <SupportPage support={support} helperBot={helperBot} />,
     Setting: () => <SettingsPage settings={settings} />,
   };
 

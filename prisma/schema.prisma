@@ -299,3 +299,16 @@ model ActivityLog {
   @@index([createdAt])
   @@index([userEmail])
 }
+
+/// One thing the Telegram helper bot can answer. If a customer's message has any of the keywords, the bot sends the answer.
+model BotAnswer {
+  id        Int      @id @default(autoincrement())
+  /// Words or phrases, separated by commas, like "delivery, ship, how long".
+  keywords  String
+  answer    String
+  active    Boolean  @default(true)
+  /// For problems: after answering, also tell the owner on Telegram and open a Support ticket.
+  alertOwner Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

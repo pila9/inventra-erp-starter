@@ -46,3 +46,12 @@
 .reach-link { display: inline-flex; align-items: center; min-height: 36px; padding: 0 13px; border: 1px solid #dfe3e8; border-radius: 999px; background: white; color: #303844; font-size: 12px; font-weight: 600; text-decoration: none; }
 a.reach-link:hover { border-color: #83ac7e; background: #f3f8f2; }
 a.reach-link.telegram { border-color: #229ed9; color: #1a7fb0; }
+.helper-bot { margin-bottom: 18px; }
+.bot-status { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: #fbf3e4; color: #7a5a14; font-size: 12px; line-height: 1.5; }
+.bot-status.on { background: #eaf3e8; color: #2f6b2a; }
+.bot-answers { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.bot-answers li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 11px 12px; border: 1px solid #e8eaed; border-radius: 8px; }
+.bot-answers li.off { opacity: 0.55; }
+.bot-answers b { color: #39434f; font-size: 12px; }
+.bot-answers p { margin: 4px 0 0; color: #5a6470; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bot-tag { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #fbf3e4; color: #7a5a14; font-size: 10px; font-weight: 600; }

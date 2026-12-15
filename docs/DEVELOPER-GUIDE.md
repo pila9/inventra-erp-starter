@@ -203,6 +203,7 @@ All variables are read in `server/src/config.ts` (never elsewhere). Copy `.env.e
 | `VITE_SHOW_DEMO_LOGINS` | no | `false` hides demo buttons **and unlocks** the demo accounts. Build-time (`VITE_`), so redeploy after changing |
 | `GOOGLE_CLIENT_ID` / `_SECRET` | no | Enables "Continue with Google" (both required) |
 | `FACEBOOK_APP_ID` / `_SECRET` | no | Enables "Continue with Facebook" (both required) |
+| `TELEGRAM_HELPER_BOT_TOKEN` | no | Token of the customer-facing helper bot (see "Telegram helper bot"). Read only in `server/src/config.ts` |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | no | Sends Telegram alerts for a new shop order, a confirmed PayWay payment and a customer saying they paid |
 | `ADMIN_URL` | no | Admin address linked in Telegram alerts when testing locally. Not needed on Vercel |
 | `PAYWAY_MERCHANT_ID`, `PAYWAY_API_KEY` | no | Enables ABA PayWay. Without both, the option is hidden |
@@ -359,3 +360,25 @@ Notes: the default `API_URL` is the live shop, so a plain `flutter run` creates 
 for the local test server; the live shop is `https`. App changes do not deploy anything: a release build for the
 stores is made with `flutter build ipa` or `flutter build appbundle`.
 
+## Telegram helper bot
+
+A second bot, for customers (the first one only sends alerts to the owner). Code: `server/src/modules/helperbot/`.
+
+- Setup: make a bot with @BotFather, put its token in Vercel as `TELEGRAM_HELPER_BOT_TOKEN`, redeploy, then in admin
+  **Support → Telegram helper bot** press **Connect** (it calls Telegram `setWebhook` for `/api/telegram/webhook`).
+  The owner must press **Start** on the bot once: their chat (`TELEGRAM_CHAT_ID`) receives the hand-offs.
+- `POST /api/telegram/webhook` is public but checked by Telegram's secret header. The secret is an HMAC of the token,
+  so there is no second setting. Messages are always answered with 200, or Telegram would resend them.
+- A customer message is matched against `BotAnswer` rows (keywords, comma separated; the answer with most matching
+  words wins). No match: the customer is told the owner was asked, a Support ticket is made (telegram = @username or
+  the chat number), and the owner gets a message ending in `Chat: <id>`. The owner **replies to that message** and
+  the bot sends the reply to that chat. Nothing is stored for this: the chat id travels in the message text.
+- Matching: English keywords must start a word (`ship` finds `shipping`, `hi` does not find `this`); words of 3
+  letters or fewer must be whole words; other writing (Khmer) matches anywhere. The older answer wins a tie.
+- `alertOwner` answers send the answer, then open a ticket and message the owner (problems). `POST /api/support/bot/starter`
+  adds the ready-made list in `helperbot.starter.ts` (skips ones already there). `{phone}` `{address}` `{email}`
+  `{shop}` in an answer come from Settings.
+- Limits: text only; 30 messages per chat per 15 minutes; private chats only.
+- Admin API (Support permission): `GET /api/support/bot`, `POST /api/support/bot/connect`,
+  `POST|PATCH|DELETE /api/support/bot/answers`.
+- Database: table `BotAnswer`. Neon SQL: `prisma/neon-helperbot-update.sql` (run before merging).
