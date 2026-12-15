@@ -151,7 +151,7 @@ export function ShopApp() {
 
   return (
     <>
-      <ShopHeader business={business} khqr={khqr} customer={customer} page={page} searched={searched} count={count} />
+      <ShopHeader business={business} customer={customer} page={page} searched={searched} count={count} />
       <main className="shop-main">{content()}</main>
       {/* The contact page already shows the chat buttons at the top. */}
       <ShopFooter business={business} khqr={khqr} showChat={view !== "contact"} />

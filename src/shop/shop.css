@@ -79,10 +79,11 @@ button {
   justify-content: center;
   gap: 4px 28px;
   margin: 0;
-  padding: 8px 16px;
-  background: #2f1c27;
-  color: #f6e7ee;
+  padding: 12px 16px;
+  background: linear-gradient(90deg, #8c2f52, #b0446b, #7e5bc0, #b0446b, #8c2f52) 0 0 / 300% 100%;
+  color: #fff;
   font-size: 13px;
+  animation: header-ribbon 14s linear infinite;
 }
 
 .announcement span {
@@ -96,7 +97,48 @@ button {
   top: 0;
   z-index: 5;
   border-bottom: 1px solid var(--line);
-  background: var(--surface);
+  background: linear-gradient(115deg, #fff 0%, #fdeef3 38%, #f3ecfb 70%, #fff6ea 100%) 0 0 / 220% 100%;
+  box-shadow: 0 6px 24px rgb(176 68 107 / 8%);
+  animation: header-flow 18s ease-in-out infinite alternate;
+}
+
+/* A thin ribbon of mixed colors that slowly slides along the top edge. */
+.shop-header::before {
+  content: "";
+  display: block;
+  height: 4px;
+  background: linear-gradient(90deg, #b0446b, #e9779c, #9b7be0, #f0b35f, #b0446b) 0 0 / 300% 100%;
+  animation: header-ribbon 9s linear infinite;
+}
+
+@keyframes header-flow {
+  to {
+    background-position: 100% 0;
+  }
+}
+
+@keyframes header-ribbon {
+  to {
+    background-position: 300% 0;
+  }
+}
+
+@keyframes brand-float {
+  50% {
+    transform: translateY(-2px) rotate(-6deg);
+  }
+}
+
+@keyframes badge-pop {
+  0% {
+    transform: scale(0.5);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 .header-main,
@@ -130,8 +172,10 @@ button {
   width: 38px;
   height: 38px;
   border-radius: 12px;
-  background: var(--brand);
+  background: linear-gradient(135deg, #b0446b, #d96b92 55%, #9b6fd6);
+  box-shadow: 0 4px 12px rgb(176 68 107 / 30%);
   color: #fff;
+  animation: brand-float 4s ease-in-out infinite;
 }
 
 .header-search {
@@ -146,12 +190,19 @@ button {
   padding-left: 18px;
   border-color: transparent;
   border-radius: 999px;
-  background: #f7f1f3;
+  background: rgb(255 255 255 / 78%);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition:
+    box-shadow 0.25s ease,
+    background 0.25s ease;
 }
 
 .header-search input:focus {
-  border-color: var(--brand);
+  border-color: transparent;
   background: var(--surface);
+  box-shadow:
+    0 0 0 2px #e9779c,
+    0 6px 18px rgb(176 68 107 / 18%);
 }
 
 .header-search button {
@@ -164,9 +215,14 @@ button {
   height: 36px;
   border: 0;
   border-radius: 999px;
-  background: var(--brand);
+  background: linear-gradient(135deg, #b0446b, #9b6fd6);
   color: #fff;
   cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.header-search button:hover {
+  transform: scale(1.08);
 }
 
 .header-action {
@@ -183,6 +239,13 @@ button {
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+
+.header-action:hover {
+  transform: translateY(-2px);
 }
 
 .header-action span {
@@ -202,11 +265,12 @@ button {
   min-width: 20px;
   padding: 0 5px;
   border-radius: 999px;
-  background: var(--brand);
+  background: linear-gradient(135deg, #b0446b, #e9779c);
   color: #fff;
   font-size: 11px;
   line-height: 20px;
   text-align: center;
+  animation: badge-pop 0.4s ease;
 }
 
 .menu-button {
@@ -226,23 +290,42 @@ button {
   display: flex;
   justify-content: center;
   gap: 28px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid rgb(176 68 107 / 12%);
 }
 
 .header-nav a {
+  position: relative;
   padding: 11px 2px 9px;
-  border-bottom: 2px solid transparent;
   color: #5a4a53;
   font-size: 14px;
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
+  transition: color 0.2s ease;
+}
+
+/* The mixed-color underline grows out of the middle. */
+.header-nav a::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(90deg, #b0446b, #e9779c, #9b6fd6);
+  transform: scaleX(0);
+  transition: transform 0.3s ease;
 }
 
 .header-nav a:hover,
 .header-nav a[aria-current="page"] {
-  border-bottom-color: var(--brand);
   color: var(--brand-dark);
+}
+
+.header-nav a:hover::after,
+.header-nav a[aria-current="page"]::after {
+  transform: scaleX(1);
 }
 
 /* Phones and tablets: the page links move into a menu, and search gets its own row. */
@@ -295,6 +378,10 @@ button {
     gap: 0;
     max-height: calc(100dvh - 130px);
     overflow-y: auto;
+  }
+
+  .header-nav.open a::after {
+    display: none;
   }
 
   .header-nav.open a {

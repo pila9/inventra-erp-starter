@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Banknote, Flower2, Menu, Search, ShoppingBag, Truck, UserRound, X } from "lucide-react";
+import { Flower2, Menu, Search, ShoppingBag, UserRound, X } from "lucide-react";
 
 const links = [
   ["home", "Home"],
@@ -37,20 +37,12 @@ function SearchBar({ searched }) {
   );
 }
 
-export function ShopHeader({ business, khqr, customer, page, searched, count }) {
+export function ShopHeader({ business, customer, page, searched, count }) {
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => setMenuOpen(false), [page]);
 
   return (
     <>
-      <p className="announcement">
-        <span>
-          <Truck size={15} aria-hidden="true" /> We call to arrange your delivery
-        </span>
-        <span>
-          <Banknote size={15} aria-hidden="true" /> {khqr ? "Pay with KHQR or cash on delivery" : "Cash on delivery"}
-        </span>
-      </p>
       <header className="shop-header" onKeyDown={(event) => event.key === "Escape" && setMenuOpen(false)}>
         <div className="header-main">
           <button
@@ -77,7 +69,9 @@ export function ShopHeader({ business, khqr, customer, page, searched, count }) 
           <a className="header-action" href="#bag" aria-current={page === "bag" ? "page" : undefined}>
             <ShoppingBag size={22} aria-hidden="true" />
             <span>Bag</span>
-            <b aria-label={`${count} items`}>{count}</b>
+            <b key={count} aria-label={`${count} items`}>
+              {count}
+            </b>
           </a>
         </div>
         <nav id="shop-menu" className={menuOpen ? "header-nav open" : "header-nav"} aria-label="Shop">
