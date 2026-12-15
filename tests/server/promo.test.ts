@@ -298,7 +298,9 @@ test("orders racing for the last use of a code: only one wins", async () => {
     ),
   );
   const winners = results.filter((result) => result.status === "fulfilled");
-  assert.equal(winners.length, 1);
+  // If this ever fails, the reasons say whether orders were refused for the right reason (code used up).
+  const reasons = results.map((result) => (result.status === "rejected" ? String(result.reason) : "won"));
+  assert.equal(winners.length, 1, reasons.join(" | "));
   assert.equal((await prisma.promoCode.findUniqueOrThrow({ where: { code: "RACE" } })).usedCount, 1);
   assert.equal(await prisma.salesOrder.count({ where: { discountCode: "RACE" } }), 1);
 });

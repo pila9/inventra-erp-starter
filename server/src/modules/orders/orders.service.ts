@@ -56,6 +56,9 @@ export async function priceItems(db: Db, items: SalesOrderInput["items"], checkS
   return { orderItems, subtotal };
 }
 
+/** How long an order may wait for the database, and run. More than Prisma's 2 and 5 seconds. */
+const orderTransaction = { maxWait: 10_000, timeout: 20_000 };
+
 /**
  * Creates the order. When a promo code is given, the server checks it again and works out the discount itself,
  * and the use is counted in the same transaction, so a failed order never uses up a code.
@@ -87,7 +90,9 @@ export function createOrder(input: SalesOrderInput) {
       },
       include: salesOrderDetails,
     });
-  });
+    // Prisma gives up after 2 seconds of waiting and 5 of running. On a busy moment that would turn away a
+    // customer's order, so allow more time. Orders that arrive together wait their turn.
+  }, orderTransaction);
 }
 
 /** Moves an order to `status` only if it is currently in one of `from`. */
