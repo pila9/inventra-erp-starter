@@ -5,7 +5,16 @@ import { supportCategoryLabels, supportPriorityLabels } from "../../constants/la
 import { useForm } from "../../hooks/useForm.js";
 import { useSubmit } from "../../hooks/useSubmit.js";
 
-const blankTicket = { requester: "", email: "", category: "GENERAL", priority: "NORMAL", subject: "", description: "" };
+const blankTicket = {
+  requester: "",
+  email: "",
+  phone: "",
+  telegram: "",
+  category: "GENERAL",
+  priority: "NORMAL",
+  subject: "",
+  description: "",
+};
 
 export function NewTicketModal({ onSubmit, onClose }) {
   const { form, bind } = useForm(blankTicket);
@@ -30,10 +39,23 @@ export function NewTicketModal({ onSubmit, onClose }) {
           Requester name
           <input required maxLength="120" {...bind("requester")} />
         </label>
-        <label>
-          Email address
-          <input required type="email" maxLength="254" {...bind("email")} />
-        </label>
+        <fieldset className="support-reach">
+          <legend>How can we reach them? Fill in any one.</legend>
+          <div className="form-grid">
+            <label>
+              Phone number
+              <input type="tel" maxLength="30" placeholder="012 345 678" {...bind("phone")} />
+            </label>
+            <label>
+              Telegram
+              <input maxLength="60" placeholder="@username" {...bind("telegram")} />
+            </label>
+          </div>
+          <label>
+            Email (optional)
+            <input type="email" maxLength="254" {...bind("email")} />
+          </label>
+        </fieldset>
         <div className="form-grid">
           <label>
             Category

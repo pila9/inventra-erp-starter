@@ -17,7 +17,7 @@ const columns = [
     [
       ["account", "My account"],
       ["bag", "My bag"],
-      ["contact", "Contact us"],
+      ["contact", "Help & contact"],
       ["privacy", "Privacy policy"],
       ["delete-data", "Delete my data"],
     ],

@@ -19,7 +19,15 @@ export function SupportPage({ support }) {
   const resolvedCount = tickets.filter((ticket) => ticket.status === "RESOLVED").length;
   const filtered = tickets.filter(
     (ticket) =>
-      matchesQuery(query, ticket.subject, ticket.requester, ticket.email, supportTicketNumber(ticket.id)) &&
+      matchesQuery(
+        query,
+        ticket.subject,
+        ticket.requester,
+        ticket.email,
+        ticket.phone,
+        ticket.telegram,
+        supportTicketNumber(ticket.id),
+      ) &&
       (statusFilter === "ALL" || ticket.status === statusFilter),
   );
 

@@ -275,13 +275,15 @@ class ShopApi {
 
   Future<void> sendMessage({
     required String name,
-    required String email,
-    required String subject,
+    String phone = '',
+    String telegram = '',
+    String email = '',
     required String message,
   }) => _send('POST', '/shop/messages', {
     'name': name,
+    'phone': phone,
+    'telegram': telegram,
     'email': email,
-    'subject': subject,
     'message': message,
   });
 }

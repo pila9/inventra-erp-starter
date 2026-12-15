@@ -27,7 +27,7 @@ export function useSupport(notify) {
   async function reply(ticketId, message) {
     const ticket = await supportApi.reply(ticketId, message);
     setData((current) => replaceById(current, ticket));
-    notify(`Reply sent to ${supportTicketNumber(ticket.id)}`);
+    notify(`Note saved on ${supportTicketNumber(ticket.id)}`);
     return ticket;
   }
 

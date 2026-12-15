@@ -186,8 +186,11 @@ products, plus analysis tables. **Export CSV** gives the order lines.
 
 ### 2.7 Support
 
-Customer help requests with category, priority, status (open, in progress, resolved) and a reply history.
-Messages from the shop's Contact page arrive here.
+Customer help requests with category, priority, status (open, in progress, resolved) and notes.
+Messages from the shop's Contact page and the phone app arrive here. A customer only needs to give ONE way to
+reach them: phone number, Telegram name or email. Open a ticket and tap **Telegram**, **Call** or **Email** to
+answer them where they already are. If Telegram alerts are set up, you also get a Telegram message
+the moment a customer writes.
 
 ### 2.8 Settings
 

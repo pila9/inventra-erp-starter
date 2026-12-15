@@ -99,7 +99,7 @@ tests/server, tests/web API tests and pure-function tests
 | `customers` | Saved customer records used by orders |
 | `production` | Production orders (consume materials, add finished goods) |
 | `reports` | Sales reports and analysis |
-| `support` | Tickets and replies |
+| `support` | Tickets and team notes. A ticket has `email`, `phone`, `telegram`: all optional, at least one required (`parseSupportTicket`). Admin shows Telegram/Call/Email buttons (`src/features/support/contactLinks.js`) |
 | `promos` | Promo codes: staff CRUD (`/api/promos`, permission `PROMOTIONS`) and the rules in `promos.service.ts` (`checkPromo`, `claimPromo`, `discountFor`) |
 | `settings` | Business details, KHQR code, bank accounts, contact links |
 | `payments` | ABA PayWay client (`payway.api.ts`) and order logic (`payway.service.ts`) |
@@ -167,7 +167,7 @@ console settings do not change: the redirect address is still the server's own `
 | GET | `/images/:id`, `/slides/:id`, `/khqr` | Pictures |
 | POST | `/orders` | Place an order (signed-in customer). Optional `promoCode`; the server re-checks it and works out the discount. The reply has `totalAmount` (what is paid), `discountCode`, `discountAmount` |
 | POST | `/promo/check` | `{ code, items }` → `{ code, type, value, subtotal, discount, total }`, or a plain-English 400. Signed-in customer, 30 tries per 15 minutes per address. Counts nothing |
-| POST | `/messages` | Contact form → creates a Support ticket |
+| POST | `/messages` | Contact form → creates a Support ticket. Needs a name, a message and ANY ONE of `phone`, `telegram`, `email` (subject optional). Alerts the owner on Telegram |
 | POST | `/register`, `/login`, `/logout`, `/password`; GET/PATCH `/` | Account (phone/email) |
 | GET | `/orders` | My orders |
 | POST | `/orders/:id/refund-request`, `/payment-sent`, `/payway`, `/payway/check` | Customer actions |

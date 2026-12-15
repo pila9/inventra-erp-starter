@@ -72,3 +72,29 @@ export const paymentMessage = (title: string, order: PaidOrder, paymentRef: stri
   ]
     .filter(Boolean)
     .join("\n");
+
+type NewMessage = {
+  id: number;
+  requester: string;
+  email: string;
+  phone: string;
+  telegram: string;
+  subject: string;
+  description: string;
+};
+
+/** Tells the owner a customer wrote to Support, and how to answer them. */
+export function supportMessage(ticket: NewMessage) {
+  return [
+    "💬 New support message",
+    `From: ${ticket.requester}`,
+    ticket.phone && `Phone: ${ticket.phone}`,
+    ticket.telegram && `Telegram: ${ticket.telegram}`,
+    ticket.email && `Email: ${ticket.email}`,
+    `Message: ${ticket.description}`.slice(0, 600),
+    config.adminUrl && `👉 Open Support: ${config.adminUrl}#support`,
+  ]
+    .filter(Boolean)
+    .join("\n")
+    .slice(0, 4000);
+}
