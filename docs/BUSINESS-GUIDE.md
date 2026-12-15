@@ -211,6 +211,12 @@ A bot that answers simple questions on Telegram, and calls you when it cannot.
   offers a short form (name and phone or Telegram). That creates a Support ticket and a Telegram alert, like the Help
   page form. Each AI answer in the bubble is copied to you on Telegram ("Website chat: the AI answered") so you can
   check it. A visitor can send about 30 messages per 15 minutes, and the daily AI limit is shared with the bot.
+- **Put the shop on the phone, free.** Customers do not need the App Store or Google Play. On the shop's Help & contact
+  page (and in the footer on phones) they see how to add the shop to their home screen: Android shows an "Install the
+  app" button, and iPhone shows "Share, then Add to Home Screen". It opens full screen with your flower icon, and the
+  chat, the AI and Khmer work the same. Share the link `https://inventra-erp-starter.vercel.app/shop#contact` to
+  show customers. Nothing is published and nothing costs money. The Flutter phone app is a separate thing for the
+  stores, and it needs paid Apple and Google accounts.
 - **Chat in the phone app.** The app has the same chat, opened with the round chat button on the Home, Shop and Account
   tabs. It gives the same answers, uses the same AI and the same limits, and its "Ask the team" form makes a Support
   ticket with the subject "App chat". Customers need the new app version to see it.

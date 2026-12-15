@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useForm } from "../hooks/useForm.js";
 import { useSubmit } from "../hooks/useSubmit.js";
 import { ChatLinks, chatChannels } from "./ChatLinks.jsx";
+import { InstallTip } from "./InstallTip.jsx";
 import { shopApi } from "./shopApi.js";
 
 const blank = { name: "", phone: "", telegram: "", email: "", message: "" };
@@ -77,6 +78,7 @@ export function ContactPage({ business }) {
           {saving ? "Sending…" : "Send message"}
         </button>
       </form>
+      <InstallTip />
     </section>
   );
 }

@@ -1,5 +1,6 @@
 import { ArrowUp, Banknote, Flower2, Mail, MapPin, Phone, QrCode } from "lucide-react";
 import { ChatLinks } from "./ChatLinks.jsx";
+import { useInstall } from "./useInstall.js";
 
 const columns = [
   [
@@ -25,6 +26,8 @@ const columns = [
 ];
 
 export function ShopFooter({ business, khqr, showChat }) {
+  const { advice, install } = useInstall();
+  const canInstall = advice === "prompt" || advice === "ios" || advice === "android";
   const name = business?.name ?? "Online shop";
   const details = [
     [MapPin, business?.address],
@@ -54,6 +57,17 @@ export function ShopFooter({ business, khqr, showChat }) {
                   <a href={`#${id}`}>{label}</a>
                 </li>
               ))}
+              {title === "Help" && canInstall && (
+                <li>
+                  {advice === "prompt" ? (
+                    <button className="footer-install" type="button" onClick={install}>
+                      Install the app
+                    </button>
+                  ) : (
+                    <a href="#contact">Install on your phone</a>
+                  )}
+                </li>
+              )}
             </ul>
           </nav>
         ))}
