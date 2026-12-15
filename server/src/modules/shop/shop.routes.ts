@@ -5,6 +5,7 @@ import { sendImage } from "../../lib/image.js";
 import { prisma } from "../../lib/prisma.js";
 import { enforceRateLimit } from "../../lib/rateLimit.js";
 import { requireId, route, valid } from "../../lib/route.js";
+import { newOrderMessage, notifyOwner } from "../../lib/telegram.js";
 import { isOneOf, isRecord } from "../../lib/validation.js";
 import { createOrder } from "../orders/orders.service.js";
 import { banks, findBankAccounts } from "../settings/banks.service.js";
@@ -135,11 +136,11 @@ shopRouter.post(
     }
     try {
       const order = await createOrder({ ...input, shopCustomerId: account.id });
+      const delivery = { phone: String(body.phone).trim(), address: String(body.address).trim() };
+      const note = typeof body.notes === "string" ? body.notes.trim() : "";
+      await notifyOwner(newOrderMessage(order, { ...delivery, payment: String(body.payment), note }));
       // Remember the delivery details for next time.
-      await prisma.shopCustomer.update({
-        where: { id: account.id },
-        data: { phone: String(body.phone).trim(), address: String(body.address).trim() },
-      });
+      await prisma.shopCustomer.update({ where: { id: account.id }, data: delivery });
       response.status(201).json({ id: order.id, orderNumber: orderNumber(order.id), totalAmount: order.totalAmount });
     } catch (error) {
       // The staff message includes the stock count.

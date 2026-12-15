@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LogOut, Mail, Package, Phone, UserRound } from "lucide-react";
+import { Eye, EyeOff, LogOut, Mail, Package, Phone, UserRound } from "lucide-react";
 import { useForm } from "../hooks/useForm.js";
 import { useSubmit } from "../hooks/useSubmit.js";
 import { MyOrders } from "./MyOrders.jsx";
@@ -29,6 +29,31 @@ function SocialNotice() {
   );
 }
 
+const socialLogos = {
+  google: (
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M22.6 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h5.9a5 5 0 0 1-2.2 3.3v2.8h3.6c2.1-1.9 3.3-4.8 3.3-8.1z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.8c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.9A11 11 0 0 0 12 23z"
+      />
+      <path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7H2.1a11 11 0 0 0 0 10z" />
+      <path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.6l3.1-3.1A11 11 0 0 0 2.1 7l3.7 2.9C6.7 7.3 9.1 5.4 12 5.4z" />
+    </svg>
+  ),
+  facebook: (
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+      <path
+        fill="#1877F2"
+        d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12z"
+      />
+    </svg>
+  ),
+};
+
 function SocialButtons({ social }) {
   const choices = [
     ["google", "Google"],
@@ -37,12 +62,20 @@ function SocialButtons({ social }) {
   if (!choices.length) return null;
   return (
     <div className="social-buttons">
-      {choices.map(([id, label]) => (
-        <a key={id} className={`shop-button social ${id}`} href={`/api/shop/auth/${id}`}>
-          Continue with {label}
-        </a>
-      ))}
-      <p className="or-line">or</p>
+      <p className="or-line">or continue with</p>
+      <div>
+        {choices.map(([id, label]) => (
+          <a
+            key={id}
+            className="social-icon"
+            href={`/api/shop/auth/${id}`}
+            aria-label={`Continue with ${label}`}
+            title={`Continue with ${label}`}
+          >
+            {socialLogos[id]}
+          </a>
+        ))}
+      </div>
     </div>
   );
 }
@@ -51,6 +84,7 @@ function SignInForm({ social, onSignedIn }) {
   const [joining, setJoining] = useState(false);
   const [byPhone, setByPhone] = useState(true);
   const { form, bind } = useForm({ name: "", email: "", phone: "", password: "" });
+  const [showPassword, setShowPassword] = useState(false);
   const { saving, error, setError, run } = useSubmit();
 
   const submit = (event) =>
@@ -65,18 +99,11 @@ function SignInForm({ social, onSignedIn }) {
     });
 
   return (
-    <section className="shop-panel narrow">
+    <section className="shop-panel narrow auth">
       <h1>{joining ? "Create your account" : "Sign in"}</h1>
       <p>{joining ? "It takes less than a minute." : "Sign in to add products to your bag and order."}</p>
       <SocialNotice />
-      <SocialButtons social={social} />
       <form className="shop-form" onSubmit={submit}>
-        {joining && (
-          <label>
-            Your name
-            <input required maxLength="120" autoComplete="name" {...bind("name")} />
-          </label>
-        )}
         <div className="account-tabs" role="group" aria-label="Sign in with">
           {[
             [true, "Phone", Phone],
@@ -95,6 +122,12 @@ function SignInForm({ social, onSignedIn }) {
             </button>
           ))}
         </div>
+        {joining && (
+          <label>
+            Your name
+            <input required maxLength="120" autoComplete="name" {...bind("name")} />
+          </label>
+        )}
         {byPhone ? (
           <label key="phone">
             Phone number
@@ -106,18 +139,29 @@ function SignInForm({ social, onSignedIn }) {
             <input required type="email" maxLength="254" autoComplete="email" {...bind("email")} />
           </label>
         )}
-        <label>
-          Password
-          <input
-            required
-            type="password"
-            minLength={joining ? 8 : undefined}
-            maxLength="128"
-            autoComplete={joining ? "new-password" : "current-password"}
-            {...bind("password")}
-          />
-          {joining && <small>At least 8 characters.</small>}
-        </label>
+        <div className="password-field">
+          <label htmlFor="account-password">Password</label>
+          <div>
+            <input
+              id="account-password"
+              required
+              type={showPassword ? "text" : "password"}
+              minLength={joining ? 8 : undefined}
+              maxLength="128"
+              autoComplete={joining ? "new-password" : "current-password"}
+              aria-describedby={joining ? "password-hint" : undefined}
+              {...bind("password")}
+            />
+            <button
+              type="button"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              onClick={() => setShowPassword(!showPassword)}
+            >
+              {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+            </button>
+          </div>
+          {joining && <small id="password-hint">At least 8 characters.</small>}
+        </div>
         {error && (
           <p className="shop-error" role="alert">
             {error}
@@ -127,7 +171,8 @@ function SignInForm({ social, onSignedIn }) {
           {saving ? "Please wait…" : joining ? "Create account" : "Sign in"}
         </button>
       </form>
-      <p className="centered">
+      <SocialButtons social={social} />
+      <p className="auth-switch">
         {joining ? "Already have an account?" : "New here?"}{" "}
         <button
           className="link-button"

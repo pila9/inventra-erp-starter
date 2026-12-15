@@ -200,7 +200,8 @@ All variables are read in `server/src/config.ts` (never elsewhere). Copy `.env.e
 | `VITE_SHOW_DEMO_LOGINS` | no | `false` hides demo buttons **and unlocks** the demo accounts. Build-time (`VITE_`), so redeploy after changing |
 | `GOOGLE_CLIENT_ID` / `_SECRET` | no | Enables "Continue with Google" (both required) |
 | `FACEBOOK_APP_ID` / `_SECRET` | no | Enables "Continue with Facebook" (both required) |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | no | Sends a Telegram alert when PayWay confirms a payment or a customer says they paid |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | no | Sends Telegram alerts for a new shop order, a confirmed PayWay payment and a customer saying they paid |
+| `ADMIN_URL` | no | Admin address linked in Telegram alerts when testing locally. Not needed on Vercel |
 | `PAYWAY_MERCHANT_ID`, `PAYWAY_API_KEY` | no | Enables ABA PayWay. Without both, the option is hidden |
 | `PAYWAY_BASE_URL` | no | Empty = ABA **sandbox**. Set to the address ABA gives for live payments |
 
