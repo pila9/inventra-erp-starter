@@ -10,6 +10,7 @@ import { customersRouter } from "./modules/customers/customers.routes.js";
 import { ordersRouter } from "./modules/orders/orders.routes.js";
 import { productionRouter } from "./modules/production/production.routes.js";
 import { productsRouter } from "./modules/products/products.routes.js";
+import { promosRouter } from "./modules/promos/promos.routes.js";
 import { reportsRouter } from "./modules/reports/reports.routes.js";
 import { banksRouter } from "./modules/settings/banks.routes.js";
 import { khqrRouter } from "./modules/settings/khqr.routes.js";
@@ -48,6 +49,7 @@ app.use("/api/products/slides", slidesRouter);
 app.use("/api/products", productsRouter);
 app.use("/api/orders/customers", customersRouter);
 app.use("/api/orders", ordersRouter);
+app.use("/api/promos", promosRouter);
 app.use("/api/reports", reportsRouter);
 app.use("/api/production", productionRouter);
 

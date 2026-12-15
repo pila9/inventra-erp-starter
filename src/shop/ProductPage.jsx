@@ -4,6 +4,7 @@ import { productLabel } from "../utils/productName.js";
 import { ProductArt } from "./ProductArt.jsx";
 import { ProductCard } from "./ProductCard.jsx";
 import { QuantityStepper } from "./QuantityStepper.jsx";
+import { ShareButton } from "./ShareButton.jsx";
 
 export function ProductPage({ item, related, cart, signedIn, onSignIn }) {
   const firstChoice = item.variants.find((variant) => variant.available) ?? item.variants[0];
@@ -93,6 +94,7 @@ export function ProductPage({ item, related, cart, signedIn, onSignIn }) {
               Add to bag
             </button>
           )}
+          <ShareButton title={productLabel({ name: item.name, color: variant.color })} productId={variant.id} />
           {item.description && <p className="description">{item.description}</p>}
           <small>Product code: {variant.sku}</small>
         </div>

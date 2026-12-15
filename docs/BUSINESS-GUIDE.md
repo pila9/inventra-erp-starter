@@ -43,6 +43,7 @@ access one screen at a time in **User Access**.
 | Inventory | yes | yes | yes |
 | Orders | yes | yes | yes |
 | Support | yes | yes | yes |
+| Promotions | yes | yes | no |
 | Production | yes | yes | no |
 | Reports | yes | yes | no |
 | Settings | yes | yes | no |
@@ -137,6 +138,37 @@ When recording one, staff choose the amount (not more than the total), a note, w
 and whether to put the goods back into stock (only possible once per order). A customer can **ask** for a
 refund from My orders; staff either refund or **Say no** with a reply the customer can read.
 
+### 2.4.1 Promo codes (Promotions screen)
+
+A promo code gives a shop customer money off their bag. They type it in the **Promo code** box in the bag, on the
+website or in the phone app. You make and manage the codes in **Promotions**.
+
+**To make a code:** open **Promotions**, press **New code**, and fill in:
+
+| Box | What it means |
+| --- | --- |
+| Code customers type | For example `WELCOME10`. Letters, numbers, - and _ only. Customers can type it in small or capital letters. You cannot change the code later; make a new one instead. |
+| Discount type and amount | **Percent off** (for example 10 means 10% off) or **Dollars off** (for example 5 means $5 off). |
+| Smallest order (optional) | The goods in the bag must cost at least this much. |
+| First day, Last day (optional) | The days the code works. The last day counts in full. |
+| Most times it can be used (optional) | After this many orders the code stops working for everyone. |
+| Each customer can use it only once | Tick it for welcome offers. |
+| Switched on | Untick to pause a code without deleting it. |
+| Note for your team | Only you see this, for example "Facebook giveaway". |
+
+The table shows how many orders used each code. **Switch off** pauses a code, **Edit** changes it, and the bin
+deletes it (orders that already used it keep their discount).
+
+Good to know:
+- The discount comes off the price of the goods. It can never make an order cost less than $0.
+- The discount is worked out again by the server when the order is placed. Nobody can type their own discount.
+- A use is counted only when an order is really placed. Looking at a code in the bag counts nothing.
+- A cancelled order still counts toward "most times it can be used", but the customer may use a "once only" code
+  again.
+- On an order, the **Orders** screen, the invoice, the Telegram alert and the customer's **My orders** all show the
+  code and the money it took off. The order total is what the customer pays, and what PayWay charges.
+- Giving a friend a personal code ("referral") is not built yet.
+
 ### 2.5 Production
 
 For businesses that make what they sell. A production order says "make N of this product from these
@@ -201,7 +233,9 @@ Details:
 
 ### 3.3 Placing an order
 
-The bag needs a signed-in account. At checkout the customer enters delivery details and picks how to pay:
+The bag needs a signed-in account. If they have a promo code, they type it in the **Promo code** box in the bag and press
+**Apply**: the discount and the new total show at once, and **Remove** takes it off. At checkout the customer enters
+delivery details and picks how to pay:
 
 | Method | What happens |
 | --- | --- |
@@ -212,6 +246,12 @@ The bag needs a signed-in account. At checkout the customer enters delivery deta
 
 While demo logins are on (public demo site), the QR and bank pages warn customers **not to send real money**,
 because anyone could have changed the payment details.
+
+### 3.3.1 Sharing a product
+
+Every product page has a **Share** button (website and phone app). On a phone it opens the usual share sheet
+(Messages, Telegram, WhatsApp…); on a computer it copies the link and says "Link copied". A friend who opens the
+link lands on that product in the shop. (Personal referral codes are planned for later.)
 
 ### 3.4 After ordering
 
@@ -255,5 +295,6 @@ password (for non-social accounts) and **Connected accounts**.
 | Fulfill | Hand over the goods; stock goes down. |
 | Incoming | Stock ordered from suppliers but not received yet. |
 | Low-stock alert | The stock level where a product is flagged. |
+| Promo code | A code a customer types in the bag for money off. Made in Promotions. |
 | KHQR | Cambodia's shared QR payment standard. |
 | PayWay | ABA Bank's online payment service. |

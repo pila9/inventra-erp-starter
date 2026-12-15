@@ -1,19 +1,21 @@
 import { config } from "../../config.js";
 import { Router, type Request, type Response } from "express";
 import { HttpError } from "../../lib/httpError.js";
+import { roundMoney } from "../../lib/money.js";
 import { sendImage } from "../../lib/image.js";
 import { prisma } from "../../lib/prisma.js";
 import { enforceRateLimit } from "../../lib/rateLimit.js";
 import { requireId, route, valid } from "../../lib/route.js";
 import { newOrderMessage, notifyOwner } from "../../lib/telegram.js";
-import { isOneOf, isRecord } from "../../lib/validation.js";
-import { createOrder } from "../orders/orders.service.js";
+import { isOneOf, isRecord, parseLineItems } from "../../lib/validation.js";
+import { createOrder, priceItems } from "../orders/orders.service.js";
+import { checkPromo } from "../promos/promos.service.js";
 import { banks, findBankAccounts } from "../settings/banks.service.js";
 import { findKhqr } from "../settings/khqr.service.js";
 import { listSlides } from "../slides/slides.service.js";
 import { parseSupportTicket } from "../support/support.schema.js";
 import { shopAccountRouter } from "./shop.account.routes.js";
-import { parseShopOrder, paywayMethod } from "./shop.schema.js";
+import { maxShopItems, maxShopQuantity, parseShopOrder, paywayMethod } from "./shop.schema.js";
 import { requireShopCustomer } from "./shop.session.js";
 import { shopSocialRouter } from "./shop.social.routes.js";
 
@@ -141,7 +143,13 @@ shopRouter.post(
       await notifyOwner(newOrderMessage(order, { ...delivery, payment: String(body.payment), note }));
       // Remember the delivery details for next time.
       await prisma.shopCustomer.update({ where: { id: account.id }, data: delivery });
-      response.status(201).json({ id: order.id, orderNumber: orderNumber(order.id), totalAmount: order.totalAmount });
+      response.status(201).json({
+        id: order.id,
+        orderNumber: orderNumber(order.id),
+        totalAmount: order.totalAmount,
+        discountCode: order.discountCode,
+        discountAmount: order.discountAmount,
+      });
     } catch (error) {
       // The staff message includes the stock count.
       if (error instanceof HttpError && error.status === 409) {
@@ -149,6 +157,42 @@ shopRouter.post(
       }
       throw error;
     }
+  }),
+);
+
+/** Tells the customer what a promo code would take off their bag. Nothing is counted until an order is placed. */
+shopRouter.post(
+  "/promo/check",
+  route(async (request, response) => {
+    // Looser than ordering, because the bag checks again whenever its quantities change, but still slow for guessers.
+    enforceRateLimit(
+      response,
+      `shop-promo:${request.ip || "unknown"}`,
+      "Too many tries. Please wait a few minutes.",
+      30,
+    );
+    const account = await requireShopCustomer(request);
+    const { code, items } = isRecord(request.body) ? request.body : { code: "", items: [] };
+    if (typeof code !== "string" || !code.trim()) throw new HttpError(400, "Enter a promo code.");
+    if (code.trim().length > 60) throw new HttpError(400, "That promo code is not valid. Check it and try again.");
+    const lines = valid(
+      parseLineItems(items, "quantity", {
+        count: "Your bag is empty.",
+        shape: "Each item must be an object.",
+        product: "Each item must reference a valid product.",
+        quantity: "Quantities must be positive whole numbers.",
+        duplicate: "A product may only appear once.",
+      }),
+    );
+    if (lines.length > maxShopItems || lines.some((line) => line.quantity > maxShopQuantity)) {
+      throw new HttpError(400, "Your bag is too big for a promo code check.");
+    }
+    const result = await prisma.$transaction(async (transaction) => {
+      const { subtotal } = await priceItems(transaction, lines, false);
+      const { promo, discount } = await checkPromo(transaction, code, subtotal, account.id);
+      return { code: promo.code, type: promo.type, value: promo.value, subtotal, discount };
+    });
+    response.json({ ...result, total: roundMoney(Math.max(0, result.subtotal - result.discount)) });
   }),
 );
 

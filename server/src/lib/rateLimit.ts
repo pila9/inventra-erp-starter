@@ -1,14 +1,14 @@
 import type { Response } from "express";
 import { HttpError } from "./httpError.js";
 
-const maxAttempts = 10;
+const defaultMaxAttempts = 10;
 const windowMs = 15 * 60 * 1000;
 
 // In memory only: each server instance keeps its own counters.
 const attempts = new Map<string, { count: number; resetAt: number }>();
 
 /** Seconds to wait before `key` may try again, or 0 if this attempt is allowed. */
-function registerAttempt(key: string): number {
+function registerAttempt(key: string, maxAttempts: number): number {
   const now = Date.now();
   const attempt = attempts.get(key);
   if (!attempt || attempt.resetAt <= now) {
@@ -21,8 +21,8 @@ function registerAttempt(key: string): number {
 }
 
 /** Counts an attempt and answers 429 with `Retry-After` once the limit is reached. */
-export function enforceRateLimit(response: Response, key: string, message: string) {
-  const retryAfter = registerAttempt(key);
+export function enforceRateLimit(response: Response, key: string, message: string, maxAttempts = defaultMaxAttempts) {
+  const retryAfter = registerAttempt(key, maxAttempts);
   if (retryAfter > 0) {
     response.setHeader("Retry-After", String(retryAfter));
     throw new HttpError(429, message);

@@ -61,6 +61,18 @@ export function InvoiceModal({ order, business, onClose }) {
             ))}
           </tbody>
           <tfoot>
+            {order.discountCode && (
+              <>
+                <tr>
+                  <td colSpan="3">Subtotal</td>
+                  <td>{formatMoney(order.totalAmount + order.discountAmount)}</td>
+                </tr>
+                <tr>
+                  <td colSpan="3">Promo code {order.discountCode}</td>
+                  <td>-{formatMoney(order.discountAmount)}</td>
+                </tr>
+              </>
+            )}
             <tr>
               <td colSpan="3">Total</td>
               <td>{formatMoney(order.totalAmount)}</td>

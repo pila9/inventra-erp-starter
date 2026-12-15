@@ -1,7 +1,9 @@
+import type { Prisma } from "@prisma/client";
 import { HttpError } from "../../lib/httpError.js";
 import { roundMoney } from "../../lib/money.js";
 import { prisma } from "../../lib/prisma.js";
 import { consumeStock } from "../../lib/stock.js";
+import { claimPromo } from "../promos/promos.service.js";
 import type { RefundInput, SalesOrderInput } from "./orders.schema.js";
 
 export const salesOrderDetails = {
@@ -16,22 +18,28 @@ export function listOrders() {
   return prisma.salesOrder.findMany({ include: salesOrderDetails, orderBy: { createdAt: "desc" } });
 }
 
-export async function createOrder(input: SalesOrderInput) {
-  const products = await prisma.product.findMany({
-    where: { id: { in: input.items.map((item) => item.productId) } },
+type Db = Prisma.TransactionClient;
+
+/**
+ * Looks up the products and prices the items from the database, never from what the browser sent.
+ * Name (with color and size), SKU and price are copied onto the line so later product edits do not rewrite history.
+ * `checkStock` is off when a customer only asks what a promo code would take off.
+ */
+export async function priceItems(db: Db, items: SalesOrderInput["items"], checkStock = true) {
+  const products = await db.product.findMany({
+    where: { id: { in: items.map((item) => item.productId) } },
     select: { id: true, name: true, color: true, size: true, sku: true, category: true, stock: true, unitPrice: true },
   });
-  if (products.length !== input.items.length) {
+  if (products.length !== items.length) {
     throw new HttpError(404, "One or more order products were not found.");
   }
   const notSellable = products.find((product) => product.category !== "Finished Good");
   if (notSellable) throw new HttpError(400, `${notSellable.name} is not a finished good available for sale.`);
 
   const productById = new Map(products.map((product) => [product.id, product]));
-  // Name (with color and size), SKU and price are copied onto the line so later product edits do not rewrite history.
-  const orderItems = input.items.map((item) => {
+  const orderItems = items.map((item) => {
     const product = productById.get(item.productId)!;
-    if (item.quantity > product.stock) {
+    if (checkStock && item.quantity > product.stock) {
       throw new HttpError(
         409,
         `Insufficient ${product.name}: ${item.quantity} requested, ${product.stock} currently available.`,
@@ -43,13 +51,42 @@ export async function createOrder(input: SalesOrderInput) {
     return { ...item, productName, sku: product.sku, unitPrice: product.unitPrice };
   });
 
-  const totalAmount = roundMoney(orderItems.reduce((total, item) => total + item.quantity * item.unitPrice, 0));
-  if (!Number.isFinite(totalAmount)) throw new HttpError(400, "Order total exceeds supported limits.");
+  const subtotal = roundMoney(orderItems.reduce((total, item) => total + item.quantity * item.unitPrice, 0));
+  if (!Number.isFinite(subtotal)) throw new HttpError(400, "Order total exceeds supported limits.");
+  return { orderItems, subtotal };
+}
 
-  const { customer, email, notes, shopCustomerId } = input;
-  return prisma.salesOrder.create({
-    data: { customer, email, notes, shopCustomerId, totalAmount, items: { create: orderItems } },
-    include: salesOrderDetails,
+/**
+ * Creates the order. When a promo code is given, the server checks it again and works out the discount itself,
+ * and the use is counted in the same transaction, so a failed order never uses up a code.
+ */
+export function createOrder(input: SalesOrderInput) {
+  return prisma.$transaction(async (transaction) => {
+    const { orderItems, subtotal } = await priceItems(transaction, input.items);
+    let discountCode = "";
+    let discountAmount = 0;
+    if (input.promoCode) {
+      const { promo, discount } = await claimPromo(transaction, input.promoCode, subtotal, input.shopCustomerId);
+      discountCode = promo.code;
+      discountAmount = discount;
+    }
+    // What the customer pays. The discount never takes it below zero.
+    const totalAmount = roundMoney(Math.max(0, subtotal - discountAmount));
+
+    const { customer, email, notes, shopCustomerId } = input;
+    return transaction.salesOrder.create({
+      data: {
+        customer,
+        email,
+        notes,
+        shopCustomerId,
+        totalAmount,
+        discountCode,
+        discountAmount,
+        items: { create: orderItems },
+      },
+      include: salesOrderDetails,
+    });
   });
 }
 

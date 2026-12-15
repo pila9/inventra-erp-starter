@@ -12,6 +12,8 @@ import { OrdersPage } from "./features/orders/OrdersPage.jsx";
 import { useSalesOrders } from "./features/orders/useSalesOrders.js";
 import { ProductionPage } from "./features/production/ProductionPage.jsx";
 import { useProduction } from "./features/production/useProduction.js";
+import { PromotionsPage } from "./features/promotions/PromotionsPage.jsx";
+import { usePromos } from "./features/promotions/usePromos.js";
 import { ReportsPage } from "./features/reports/ReportsPage.jsx";
 import { useSalesReport } from "./features/reports/useSalesReport.js";
 import { SettingsPage } from "./features/settings/SettingsPage.jsx";
@@ -40,6 +42,7 @@ export function Workspace({ user, onUserSaved, onLogout }) {
   const inventory = useInventory({ notify, confirm });
   const settings = useSettings(notify);
   const support = useSupport(notify);
+  const promos = usePromos({ notify, confirm });
   const salesReport = useSalesReport();
   const activity = useActivity({ active: currentView === "Activity" });
   const team = useTeam({ notify, confirm, onSaved: onUserSaved });
@@ -74,6 +77,7 @@ export function Workspace({ user, onUserSaved, onLogout }) {
     Inventory: inventory.load,
     Production: production.load,
     Order: salesOrders.load,
+    Promotions: promos.load,
     "User Access": team.load,
     Support: support.load,
     Setting: settings.load,
@@ -122,6 +126,7 @@ export function Workspace({ user, onUserSaved, onLogout }) {
     ),
     Production: () => <ProductionPage products={inventory.items} production={production} />,
     Order: () => <OrdersPage products={inventory.items} salesOrders={salesOrders} business={settings.data} />,
+    Promotions: () => <PromotionsPage promos={promos} />,
     Report: () => <ReportsPage salesReport={salesReport} />,
     Activity: () => <ActivityPage activity={activity} />,
     "User Access": () => <UserAccessPage team={team} currentUserId={user.id} />,

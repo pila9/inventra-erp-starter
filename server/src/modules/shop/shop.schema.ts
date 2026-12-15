@@ -1,5 +1,6 @@
 import { isEmail, isOneOf, isRecord, type Parsed } from "../../lib/validation.js";
 import { parseSalesOrder, type SalesOrderInput } from "../orders/orders.schema.js";
+import { maxPromoCodeLength, normalizePromoCode } from "../promos/promos.schema.js";
 import { banks } from "../settings/banks.service.js";
 
 /** Public visitors get tighter limits than staff. */
@@ -60,6 +61,12 @@ export function parseShopOrder(value: unknown): Parsed<SalesOrderInput> {
   if (address.trim().length > 300) return "Delivery address must be 300 characters or fewer.";
   if (!isOneOf(paymentMethods, payment)) return "Choose how you want to pay.";
 
+  const { promoCode } = value as Record<string, unknown>;
+  if (promoCode !== undefined && promoCode !== null && typeof promoCode !== "string")
+    return "The promo code must be text.";
+  const code = typeof promoCode === "string" ? normalizePromoCode(promoCode) : "";
+  if (code.length > maxPromoCodeLength) return "That promo code is not valid. Check it and try again.";
+
   // Delivery details travel in the order notes, which staff see on the order and the invoice.
   const notes = [
     "Online order",
@@ -70,7 +77,7 @@ export function parseShopOrder(value: unknown): Parsed<SalesOrderInput> {
   ]
     .filter(Boolean)
     .join("\n");
-  return { ...order, notes, email: order.email?.toLowerCase() ?? null };
+  return { ...order, notes, email: order.email?.toLowerCase() ?? null, ...(code && { promoCode: code }) };
 }
 
 export const minShopPasswordLength = 8;

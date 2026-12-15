@@ -117,6 +117,15 @@ class _BagScreenState extends State<BagScreen> {
         for (final entry in state.bag.entries)
           _Line(state: state, id: entry.key, quantity: entry.value),
         const Divider(height: 24),
+        if (state.customer != null) PromoBox(state: state),
+        if (state.promoIsCurrent) ...[
+          _SummaryRow('Subtotal', money(state.promo!.subtotal)),
+          _SummaryRow(
+            'Discount (${state.promo!.code})',
+            '-${money(state.promo!.discount)}',
+          ),
+          const SizedBox(height: 4),
+        ],
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -125,7 +134,9 @@ class _BagScreenState extends State<BagScreen> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
             Text(
-              money(state.bagTotal),
+              state.promo != null && !state.promoIsCurrent
+                  ? '…'
+                  : money(state.bagPayable),
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
@@ -227,13 +238,110 @@ class _BagScreenState extends State<BagScreen> {
                   child: Text(
                     _saving
                         ? 'Placing order…'
-                        : 'Place order · ${money(state.bagTotal)}',
+                        : 'Place order · ${money(state.bagPayable)}',
                   ),
                 ),
               ],
             ),
           ),
       ],
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow(this.label, this.value);
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [Text(label), Text(value)],
+    ),
+  );
+}
+
+/// Where the customer types a promo code. The server checks it and says how much it takes off.
+class PromoBox extends StatefulWidget {
+  const PromoBox({super.key, required this.state});
+  final AppState state;
+
+  @override
+  State<PromoBox> createState() => _PromoBoxState();
+}
+
+class _PromoBoxState extends State<PromoBox> {
+  final _code = TextEditingController();
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _apply() async {
+    if (_code.text.trim().isEmpty || widget.state.checkingPromo) return;
+    if (await widget.state.applyPromo(_code.text)) _code.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.state;
+    final promo = state.promo;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        border: Border.all(color: AppColors.blush),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (promo != null)
+            Row(
+              children: [
+                const Icon(
+                  Icons.local_offer_outlined,
+                  size: 18,
+                  color: AppColors.rose,
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: Text('Promo code ${promo.code} applied')),
+                TextButton(
+                  onPressed: state.removePromo,
+                  child: const Text('Remove'),
+                ),
+              ],
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _code,
+                    textCapitalization: TextCapitalization.characters,
+                    maxLength: 30,
+                    decoration: const InputDecoration(
+                      labelText: 'Promo code',
+                      counterText: '',
+                    ),
+                    onSubmitted: (_) => _apply(),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: state.checkingPromo ? null : _apply,
+                  child: Text(state.checkingPromo ? 'Checking…' : 'Apply'),
+                ),
+              ],
+            ),
+          if (state.promoError != null) ErrorText(state.promoError!),
+        ],
+      ),
     );
   }
 }
@@ -344,6 +452,11 @@ class _Placed extends StatelessWidget {
           'Your order ${order.number} is received, for ${money(order.total)}.',
           textAlign: TextAlign.center,
         ),
+        if (order.discountCode.isNotEmpty)
+          Text(
+            'Promo code ${order.discountCode} saved you ${money(order.discountAmount)}.',
+            textAlign: TextAlign.center,
+          ),
         const SizedBox(height: 16),
         if (order.payment == 'KHQR' && catalog?.khqrUrl != null)
           KhqrBox(

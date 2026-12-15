@@ -11,6 +11,7 @@ import { ProductArt } from "./ProductArt.jsx";
 import { QuantityStepper } from "./QuantityStepper.jsx";
 import { shopApi } from "./shopApi.js";
 import { cartLines } from "./useCart.js";
+import { usePromoCode } from "./usePromoCode.js";
 
 export function CartPage({ products, cart, customer, khqr, banks, payway, onPlaced }) {
   const { form, bind } = useForm({
@@ -22,13 +23,17 @@ export function CartPage({ products, cart, customer, khqr, banks, payway, onPlac
   const { saving, error, run } = useSubmit();
   const [placed, setPlaced] = useState(null);
   const lines = cartLines(cart.quantities, products);
-  const total = lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
+  const subtotal = lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
+  const promo = usePromoCode(lines);
+  const [promoText, setPromoText] = useState("");
+  const total = promo.applied ? promo.applied.total : subtotal;
 
   const submit = (event) =>
     run(event, async () => {
       const order = await shopApi.order({
         ...form,
         items: lines.map((line) => ({ productId: line.id, quantity: line.quantity })),
+        ...(promo.applied && { promoCode: promo.applied.code }),
       });
       setPlaced({ ...order, payment: form.payment });
       cart.clear();
@@ -45,6 +50,11 @@ export function CartPage({ products, cart, customer, khqr, banks, payway, onPlac
         <p>
           Your order number is <b>{placed.orderNumber}</b>, for {formatMoney(placed.totalAmount)}.
         </p>
+        {placed.discountCode && (
+          <p>
+            Promo code <b>{placed.discountCode}</b> saved you {formatMoney(placed.discountAmount)}.
+          </p>
+        )}
         {placed.payment === "KHQR" && khqr && (
           <KhqrPayment khqr={khqr} amount={placed.totalAmount} orderNumber={placed.orderNumber} />
         )}
@@ -99,8 +109,64 @@ export function CartPage({ products, cart, customer, khqr, banks, payway, onPlac
             </li>
           ))}
         </ul>
+        <div className="promo-box">
+          {promo.applied ? (
+            <p className="promo-applied" role="status">
+              <span>
+                Promo code <b>{promo.applied.code}</b> applied
+              </span>
+              <button className="link-button" type="button" onClick={promo.remove}>
+                Remove
+              </button>
+            </p>
+          ) : (
+            <>
+              <label htmlFor="promo-code">Promo code</label>
+              <div className="promo-row">
+                <input
+                  id="promo-code"
+                  value={promoText}
+                  maxLength="30"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  placeholder="Enter your code"
+                  onChange={(event) => setPromoText(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter") return;
+                    event.preventDefault();
+                    if (promoText.trim() && !promo.checking)
+                      promo.apply(promoText).then((ok) => ok && setPromoText(""));
+                  }}
+                />
+                <button
+                  className="shop-button secondary"
+                  type="button"
+                  disabled={promo.checking || !promoText.trim()}
+                  onClick={() => promo.apply(promoText).then((ok) => ok && setPromoText(""))}
+                >
+                  {promo.checking ? "Checking…" : "Apply"}
+                </button>
+              </div>
+            </>
+          )}
+          {promo.error && (
+            <p className="shop-error" role="alert">
+              {promo.error}
+            </p>
+          )}
+        </div>
+        {promo.applied && (
+          <>
+            <p className="cart-sub">
+              Subtotal <span>{formatMoney(promo.applied.subtotal)}</span>
+            </p>
+            <p className="cart-sub discount">
+              Discount ({promo.applied.code}) <span>-{formatMoney(promo.applied.discount)}</span>
+            </p>
+          </>
+        )}
         <p className="cart-total">
-          Total <b>{formatMoney(total)}</b>
+          Total <b>{promo.updating ? "…" : formatMoney(total)}</b>
         </p>
       </section>
       <form className="shop-panel shop-form" onSubmit={submit}>

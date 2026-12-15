@@ -81,6 +81,9 @@ model SalesOrder {
   /// Set for orders placed by a signed-in shop customer.
   shopCustomerId Int?
   shopCustomer   ShopCustomer? @relation(fields: [shopCustomerId], references: [id], onDelete: SetNull)
+  /// The promo code the shop customer used, and the money it took off. totalAmount is what the customer pays.
+  discountCode   String   @default("")
+  discountAmount Float    @default(0)
 }
 
 model SalesOrderItem {
@@ -253,6 +256,29 @@ model PaywayPayment {
   qrImage   String
   deeplink  String
   expiresAt DateTime
+}
+
+/// A code a shop customer types in the bag to get a discount. Orders keep their own copy of the code and amount.
+model PromoCode {
+  id              Int       @id @default(autoincrement())
+  /// Always upper-case. Customers may type it in any case.
+  code            String    @unique
+  /// Staff's own note, never shown to customers.
+  description     String    @default("")
+  /// PERCENT (value is 1 to 100) or FIXED (value is dollars off).
+  type            String
+  value           Float
+  minOrderAmount  Float     @default(0)
+  startsAt        DateTime?
+  endsAt          DateTime?
+  /// Empty means no limit.
+  maxUses         Int?
+  oncePerCustomer Boolean   @default(false)
+  active          Boolean   @default(true)
+  /// Orders really placed with this code.
+  usedCount       Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 }
 
 /// Who signed in and what they changed in the admin. Kept after a user is deleted, so no relation.

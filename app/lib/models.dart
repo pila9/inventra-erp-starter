@@ -246,11 +246,43 @@ class Refund {
 }
 
 class PlacedOrder {
-  PlacedOrder(this.id, this.number, this.total, this.payment);
+  PlacedOrder(
+    this.id,
+    this.number,
+    this.total,
+    this.payment, {
+    this.discountCode = '',
+    this.discountAmount = 0,
+  });
   final int id;
   final String number;
+
+  /// What the customer pays, after any promo code.
   final double total;
   final String payment;
+  final String discountCode;
+  final double discountAmount;
+}
+
+/// What the server says a promo code takes off the bag. The server works this out, never the app.
+class PromoQuote {
+  PromoQuote({
+    required this.code,
+    required this.subtotal,
+    required this.discount,
+    required this.total,
+  });
+  final String code;
+  final double subtotal;
+  final double discount;
+  final double total;
+
+  factory PromoQuote.fromJson(Map<String, dynamic> json) => PromoQuote(
+    code: json['code'] as String,
+    subtotal: (json['subtotal'] as num).toDouble(),
+    discount: (json['discount'] as num).toDouble(),
+    total: (json['total'] as num).toDouble(),
+  );
 }
 
 class PaywayQr {
@@ -279,9 +311,13 @@ class Order {
     this.canSendPaymentRef = false,
     this.canPayWithPayway = false,
     this.canRequestRefund = false,
+    this.discountCode = '',
+    this.discountAmount = 0,
   });
 
   final int id;
+  final String discountCode;
+  final double discountAmount;
   final String paymentRef;
   final String paymentIssue;
   final String refundRequest;
@@ -327,6 +363,8 @@ class Order {
     status: json['status'] as String,
     createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
     total: (json['totalAmount'] as num).toDouble(),
+    discountCode: (json['discountCode'] ?? '') as String,
+    discountAmount: (json['discountAmount'] as num? ?? 0).toDouble(),
     paid: json['paid'] as bool? ?? false,
     payMethod: (json['payMethod'] ?? '') as String,
     lines: (json['items'] as List)

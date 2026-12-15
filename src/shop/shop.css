@@ -1694,3 +1694,84 @@ section > h2 {
   color: #1f6b45;
   font-weight: 700;
 }
+
+/* Promo code box in the bag, and the discount lines */
+.promo-box {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+}
+
+.promo-box label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.promo-row {
+  display: flex;
+  gap: 8px;
+}
+
+.promo-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: inherit;
+  text-transform: uppercase;
+}
+
+.promo-applied {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  color: var(--brand-dark);
+}
+
+.cart-sub {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 0;
+  color: #5b6470;
+  font-size: 14px;
+}
+
+.cart-sub.discount {
+  color: var(--brand-dark);
+}
+
+.order-discount {
+  margin-right: auto;
+  color: var(--brand-dark);
+  font-size: 13px;
+}
+
+.share-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.share-row .shop-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.share-row input {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+}

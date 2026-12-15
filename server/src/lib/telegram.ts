@@ -27,6 +27,9 @@ type NewOrder = {
   id: number;
   customer: string;
   totalAmount: number;
+  /** What a promo code took off. totalAmount is already the lower price. */
+  discountCode?: string;
+  discountAmount?: number;
   items: { productName: string; quantity: number }[];
 };
 type Delivery = { phone: string; address: string; payment: string; note: string };
@@ -42,6 +45,7 @@ export function newOrderMessage(order: NewOrder, { phone, address, payment, note
     "🛒 New order",
     `Order: ${orderNumber(order.id)}`,
     ...order.items.map((item) => `• ${item.quantity} × ${item.productName}`),
+    order.discountCode && `Promo code: ${order.discountCode} (-$${(order.discountAmount ?? 0).toFixed(2)})`,
     `Total: $${order.totalAmount.toFixed(2)}`,
     `Pays by: ${payment}`,
     `Customer: ${order.customer}`,

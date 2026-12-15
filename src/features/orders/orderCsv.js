@@ -14,6 +14,8 @@ export const orderCsvColumns = [
   ["Quantity", "quantity"],
   ["Unit price", "unitPrice"],
   ["Line total", "lineTotal"],
+  ["Promo code", "discountCode"],
+  ["Order discount", "discountAmount"],
 ];
 
 /** One row per order line, so quantities can be summed in a spreadsheet. */
@@ -28,5 +30,8 @@ export const orderCsvRows = (orders) =>
       status: orderStatusLabels[order.status],
       payment: paymentLabels[paymentState(order)],
       lineTotal: (item.quantity * item.unitPrice).toFixed(2),
+      // Repeated on each line of the order, like the customer. Sum the order total, not this.
+      discountCode: order.discountCode,
+      discountAmount: order.discountAmount ? order.discountAmount.toFixed(2) : "",
     })),
   );
