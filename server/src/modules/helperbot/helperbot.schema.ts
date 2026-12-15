@@ -17,7 +17,7 @@ export function parseBotAnswer(value: unknown): Parsed<BotAnswerInput> {
   if (typeof keywords !== "string") return "Add the words customers use, like: delivery, ship.";
   const words = cleanKeywords(keywords);
   if (!words.length) return "Add at least one word customers may write, like: delivery, ship.";
-  if (words.length > 20) return "Use 20 words or fewer.";
+  if (words.length > 40) return "Use 40 words or fewer.";
   if (words.some((word) => word.length > 40)) return "Each word must be 40 letters or fewer.";
   if (typeof answer !== "string" || !answer.trim()) return "Write the answer the bot should send.";
   if (answer.trim().length > 1500) return "The answer must be 1,500 characters or fewer.";

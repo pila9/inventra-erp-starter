@@ -61,18 +61,32 @@ helperBotAdminRouter.post(
   }),
 );
 
-/** Adds the ready-made answers. Ones staff already have (same words) are skipped, so it is safe to press twice. */
+/**
+ * Adds the ready-made answers. An answer staff already have (same first word) is kept as it is, and only the
+ * ready-made words it is missing (such as Khmer ones) are added to it. Safe to press twice.
+ */
 helperBotAdminRouter.post(
   "/starter",
   route(async (_request, response) => {
-    const existing = new Set((await prisma.botAnswer.findMany({ select: { keywords: true } })).map((a) => a.keywords));
-    const missing = starterAnswers.filter((starter) => !existing.has(cleanKeywords(starter.keywords).join(", ")));
-    for (const starter of missing) {
-      await prisma.botAnswer.create({ data: { ...starter, keywords: cleanKeywords(starter.keywords).join(", ") } });
+    const existing = await prisma.botAnswer.findMany();
+    let added = 0;
+    let updated = 0;
+    for (const starter of starterAnswers) {
+      const words = cleanKeywords(starter.keywords);
+      const mine = existing.find((answer) => cleanKeywords(answer.keywords).includes(words[0]));
+      if (!mine) {
+        await prisma.botAnswer.create({ data: { ...starter, keywords: words.join(", ") } });
+        added += 1;
+        continue;
+      }
+      const have = cleanKeywords(mine.keywords);
+      const merged = [...have, ...words.filter((word) => !have.includes(word))].slice(0, 40);
+      if (merged.length > have.length) {
+        await prisma.botAnswer.update({ where: { id: mine.id }, data: { keywords: merged.join(", ") } });
+        updated += 1;
+      }
     }
-    response
-      .status(201)
-      .json({ added: missing.length, answers: await prisma.botAnswer.findMany({ orderBy: { id: "asc" } }) });
+    response.status(201).json({ added, updated, answers: await prisma.botAnswer.findMany({ orderBy: { id: "asc" } }) });
   }),
 );
 

@@ -142,7 +142,16 @@ export async function handleUpdate(update: TelegramUpdate) {
   const text = message.text.trim().slice(0, 1000);
   const answers = await prisma.botAnswer.findMany({ where: { active: true }, orderBy: { id: "asc" } });
   if (/^\/start\b/i.test(text)) {
-    await send(message.chat.id, await greeting(answers));
+    // Buttons under the keyboard. Tapping one sends its words, which find that same answer.
+    const labels = answers.map((answer) => answer.keywords.split(",")[0].trim()).slice(0, 10);
+    const keyboard = Array.from({ length: Math.ceil(labels.length / 2) }, (_, row) =>
+      labels.slice(row * 2, row * 2 + 2).map((label) => ({ text: label.charAt(0).toUpperCase() + label.slice(1) })),
+    );
+    await telegramCall(helper.token, "sendMessage", {
+      chat_id: message.chat.id,
+      text: (await greeting(answers)).slice(0, 4000),
+      reply_markup: keyboard.length ? { keyboard, resize_keyboard: true } : undefined,
+    });
     return;
   }
   const found = findAnswer(text, answers);

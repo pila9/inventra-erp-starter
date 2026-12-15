@@ -201,6 +201,11 @@ A bot that answers simple questions on Telegram, and calls you when it cannot.
 - Press **Add starter answers** for 13 ready-made ones: delivery, payment, how to order, promo codes, contact, and
   the usual problems (refund or damaged item, paid but not confirmed, change or cancel an order, where is my order,
   forgot password, promo code not working). Change the words to suit your shop, and Khmer words can be added too.
+- The starter answers include common **Khmer** words too, so customers can write in Khmer. Please ask a Khmer speaker
+  to check them. Pressing **Add starter answers** again adds the Khmer words to answers you already have, without
+  changing your own words or answers. The answers themselves are still in English until you write Khmer ones.
+- When a customer presses **Start**, the bot shows tap buttons for the main topics (the first word of each answer).
+  Tapping a button asks that question. To change a button's name, put the word you want first in that answer's words.
 - Answers marked **Tells you too** are for problems: the bot sends the answer, then also messages you and opens a
   ticket in Support, so you finish the job. Tick **Also tell me on Telegram** on any answer to do the same.
 - You can write {phone}, {address}, {email} or {shop} in an answer. The bot fills them in from Settings.

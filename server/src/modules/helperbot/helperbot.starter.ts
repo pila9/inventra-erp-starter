@@ -8,7 +8,7 @@ import type { BotAnswerInput } from "./helperbot.schema.js";
  * Order matters: when two answers match equally, the older one wins, so problems come first.
  * Words of 3 letters or fewer match whole words only. {phone}, {address}, {email} and {shop} come from Settings.
  */
-export const starterAnswers: BotAnswerInput[] = [
+const english: BotAnswerInput[] = [
   // Problems: answer, then tell the owner.
   {
     keywords:
@@ -107,3 +107,28 @@ export const starterAnswers: BotAnswerInput[] = [
     alertOwner: false,
   },
 ];
+
+/**
+ * Khmer words people may write, added to each answer's English words. Keyed by the answer's first English word.
+ * Khmer has no spaces between words, so these match anywhere in a message. Please have a Khmer speaker check them.
+ */
+const khmer: Record<string, string> = {
+  refund: "សងប្រាក់, សងលុយ, ទំនិញខូច, ខូច, ខុសទំនិញ, ខុសទំហំ, ប្តូរទំនិញ, ត្រឡប់ទំនិញ",
+  "i paid": "បានបង់, បង់ប្រាក់រួច, បង់រួច, មិនទាន់បញ្ជាក់, លេខប្រតិបត្តិការ, បង្កាន់ដៃ",
+  cancel: "បោះបង់, លុបការកម្មង់, ប្តូរការកម្មង់, ប្តូរអាសយដ្ឋាន, ប្តូរលេខទូរស័ព្ទ",
+  "where is my order": "ទំនិញនៅឯណា, កម្មង់នៅឯណា, មិនទាន់ដល់, មិនទាន់ទទួល, យឺត, តាមដាន, ស្ថានភាពការកម្មង់",
+  "forgot password": "ភ្លេចពាក្យសម្ងាត់, ពាក្យសម្ងាត់, ចូលមិនបាន, ចូលគណនីមិនបាន",
+  "promo not working": "កូដមិនដំណើរការ, កូដប្រើមិនបាន, កូដផុតកំណត់, កូដមិនត្រឹមត្រូវ",
+  delivery: "ដឹកជញ្ជូន, ការដឹក, ថ្លៃដឹក, ដឹកទៅ, ប៉ុន្មានថ្ងៃ, ពេលណាដល់",
+  payment: "បង់ប្រាក់, ទូទាត់, ទូទាត់ប្រាក់, របៀបបង់, ផ្ទេរប្រាក់, បង់ពេលទទួល",
+  promo: "កូដបញ្ចុះតម្លៃ, បញ្ចុះតម្លៃ, ប្រូម៉ូសិន, កូប៉ុង, របៀបប្រើកូដ",
+  "how to order": "របៀបកម្មង់, កម្មង់យ៉ាងម៉េច, កម្មង់ម៉េច, ទិញយ៉ាងម៉េច, របៀបទិញ",
+  address: "ទំនាក់ទំនង, លេខទូរស័ព្ទ, អាសយដ្ឋាន, ហាងនៅឯណា, ម៉ោងបើក",
+  "thank you": "អរគុណ, សូមអរគុណ",
+  hello: "សួស្តី, ជំរាបសួរ, សួរស្តី",
+};
+
+export const starterAnswers: BotAnswerInput[] = english.map((answer) => {
+  const first = answer.keywords.split(",")[0].trim();
+  return { ...answer, keywords: khmer[first] ? `${answer.keywords}, ${khmer[first]}` : answer.keywords };
+});
