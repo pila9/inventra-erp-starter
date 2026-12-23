@@ -55,3 +55,30 @@ export async function productFacts() {
     ...lines,
   ].join("\n");
 }
+
+export type NamedProduct = { id: number; name: string; price: number };
+
+/**
+ * The shop products an answer names, in the order it names them (at most 3), so the customer can be given a link to
+ * each. Looked up here from the real list: the AI never writes a link itself.
+ */
+export async function namedProducts(reply: string): Promise<NamedProduct[]> {
+  const products = await prisma.product.findMany({
+    where: { category: "Finished Good", shopCategory: { not: "" } },
+    select: { id: true, name: true, unitPrice: true },
+  });
+  let text = reply.toLowerCase();
+  const found: (NamedProduct & { at: number })[] = [];
+  // Longest names first, so "Rose Tea Balm" is not also counted as "Rose Tea".
+  for (const product of products.sort((a, b) => b.name.length - a.name.length)) {
+    const name = product.name.trim().toLowerCase();
+    const at = name ? text.indexOf(name) : -1;
+    if (at < 0) continue;
+    text = text.slice(0, at) + " ".repeat(name.length) + text.slice(at + name.length);
+    found.push({ id: product.id, name: product.name, price: product.unitPrice, at });
+  }
+  return found
+    .sort((a, b) => a.at - b.at)
+    .slice(0, 3)
+    .map(({ id, name, price }) => ({ id, name, price }));
+}

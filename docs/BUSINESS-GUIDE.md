@@ -224,7 +224,8 @@ A bot that answers simple questions on Telegram, and calls you when it cannot.
   ticket with the subject "App chat". Customers need the new app version to see it.
 - **AI helper (optional).** When no keyword matches, an AI can answer from your own answers and your phone, email and
   address in Settings, and from your shop's products (name, price, size, color, in stock or sold out, and your best
-  sellers by number ordered, never stock or sales counts). It is off until you add a key. It quotes only listed
+  sellers by number ordered, never stock or sales counts). When an answer names products, the customer also gets a
+  link to each one (up to 3): buttons in the website chat, web links in Telegram. It is off until you add a key. It quotes only listed
   prices, never promises refunds or delivery times, and it hands problems to you like before. For now every AI answer is also copied to you on Telegram ("The AI answered this") so you
   can check it. It costs a little per question; a daily limit (default 200) stops it from costing more. Customers'
   words go to the AI company, so mention this in your privacy policy. Try it with `/test` first.

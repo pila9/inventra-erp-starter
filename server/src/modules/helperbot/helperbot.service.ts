@@ -3,7 +3,7 @@ import { config } from "../../config.js";
 import { askAi } from "../../lib/ai.js";
 import { prisma } from "../../lib/prisma.js";
 import { telegramCall } from "../../lib/telegram.js";
-import { productFacts } from "./helperbot.products.js";
+import { namedProducts, productFacts } from "./helperbot.products.js";
 
 type TelegramMessage = {
   message_id: number;
@@ -132,7 +132,9 @@ export async function answerWebQuestion(question: string, history: ChatLine[], s
     return { reply: signedIn ? forSignedIn(text) : text, handoff: match.alertOwner, byAi: false };
   }
   const reply = await aiAnswer(question, answers, history, signedIn);
-  return reply ? { reply, handoff: false, byAi: true } : { reply: null, handoff: true, byAi: false };
+  return reply
+    ? { reply, handoff: false, byAi: true, products: await namedProducts(reply) }
+    : { reply: null, handoff: true, byAi: false };
 }
 
 /** Cambodia's date, so the daily AI limit restarts at local midnight. */
@@ -188,6 +190,16 @@ export async function aiAnswer(question: string, answers: Answer[], history: Cha
   return reply;
 }
 
+/** For Telegram, which has no buttons of ours: the answer followed by a web link for each product it names. */
+export async function withProductLinks(reply: string) {
+  if (!URL.canParse(config.adminUrl)) return reply;
+  const origin = new URL(config.adminUrl).origin;
+  const links = (await namedProducts(reply)).map(
+    (product) => `🛍 ${product.name} ($${product.price.toFixed(2)})\n${origin}/shop#product/${product.id}`,
+  );
+  return [reply, ...links].join("\n\n");
+}
+
 /** Handles one message sent to the helper bot. Never throws: Telegram would send the same message again. */
 export async function handleUpdate(update: TelegramUpdate) {
   const helper = config.helperBot;
@@ -216,7 +228,7 @@ export async function handleUpdate(update: TelegramUpdate) {
         : config.ai
           ? [
               `🧪 No keyword matches, so the AI tries. A customer would get:\n${
-                (await aiAnswer(trial.slice(0, 1000), answers)) ??
+                (await withProductLinks((await aiAnswer(trial.slice(0, 1000), answers)) ?? "")) ||
                 "(the AI hands over: a customer would be told you were asked, and you would get a hand-off message)"
               }`,
             ]
@@ -283,7 +295,7 @@ export async function handleUpdate(update: TelegramUpdate) {
   // No keyword matched: the AI may answer from the same facts. You get a copy to check, for now.
   const reply = await aiAnswer(text, answers);
   if (reply) {
-    await send(message.chat.id, reply);
+    await send(message.chat.id, await withProductLinks(reply));
     if (ownerChat) {
       await send(ownerChat, aiCopyMessage(name, contact, message.chat.id, text, reply));
     }

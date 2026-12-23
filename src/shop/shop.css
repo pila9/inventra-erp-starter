@@ -2055,6 +2055,31 @@ section > h2 {
   cursor: default;
 }
 
+/* Products named in an answer, each a tap away. */
+.chat-products {
+  display: grid;
+  flex: none;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-products a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--brand);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--brand-dark);
+  font-size: 14px;
+  text-decoration: none;
+}
+
 /* Put the shop on the home screen. */
 .install-tip {
   display: grid;
