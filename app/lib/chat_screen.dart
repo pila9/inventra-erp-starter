@@ -89,6 +89,7 @@ class _ChatScreenState extends State<ChatScreen> {
             fromCustomer: false,
             text: result.reply ?? _noAnswer,
             products: result.products,
+            offers: result.offers,
           ),
         );
         if (result.handoff) _askTeam = true;
@@ -156,21 +157,24 @@ class _ChatScreenState extends State<ChatScreen> {
     ),
   );
 
-  /// Opens the product's page on the shop website.
-  Widget _productLink(ChatProduct product) => Card(
+  Widget _productLink(ChatProduct product) => _linkCard(
+    '${product.name}  \$${product.price.toStringAsFixed(2)}',
+    productLink(product.id),
+  );
+
+  /// Opens a page of the shop website.
+  Widget _linkCard(String title, String address) => Card(
     margin: const EdgeInsets.symmetric(vertical: 2),
     child: ListTile(
       dense: true,
-      title: Text('${product.name}  \$${product.price.toStringAsFixed(2)}'),
+      title: Text(title),
       subtitle: Text(
-        productLink(product.id),
+        address,
         style: const TextStyle(decoration: TextDecoration.underline),
       ),
       trailing: const Icon(Icons.open_in_new, size: 18),
-      onTap: () => launchUrl(
-        Uri.parse(productLink(product.id)),
-        mode: LaunchMode.externalApplication,
-      ),
+      onTap: () =>
+          launchUrl(Uri.parse(address), mode: LaunchMode.externalApplication),
     ),
   );
 
@@ -242,6 +246,8 @@ class _ChatScreenState extends State<ChatScreen> {
                 for (final line in _lines) ...[
                   _bubble(line.text, mine: line.fromCustomer),
                   for (final product in line.products) _productLink(product),
+                  for (final offer in line.offers)
+                    _linkCard(offer.title, '$siteUrl/shop#${offer.path}'),
                 ],
                 if (_busy) _bubble('Typing…', mine: false),
                 if (_error != null) ErrorText(_error!),

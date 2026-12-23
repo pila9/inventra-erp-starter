@@ -42,7 +42,8 @@ shopChatRouter.post(
     const parsed = parseChat(request.body);
     if (typeof parsed === "string") throw new HttpError(400, parsed);
     const signedIn = Boolean(await findShopCustomer(request));
-    const { reply, handoff, byAi, products } = await answerWebQuestion(parsed.question, parsed.history, signedIn);
+    const answer = await answerWebQuestion(parsed.question, parsed.history, signedIn);
+    const { reply, handoff, byAi } = answer;
     // Like the Telegram bot: the owner sees what the AI said to a customer, so a wrong answer is caught early.
     if (reply && byAi) {
       await notifyOwner(
@@ -51,6 +52,11 @@ shopChatRouter.post(
           .slice(0, 3500),
       );
     }
-    response.json({ reply, handoff, products });
+    response.json({
+      reply,
+      handoff,
+      products: "products" in answer ? answer.products : undefined,
+      offers: "offers" in answer ? answer.offers : undefined,
+    });
   }),
 );

@@ -20,7 +20,14 @@ void main() {
       if (request.url.path.endsWith('/shop/chat')) {
         chats.add(body);
         final message = (body['message'] as String).toLowerCase();
-        json = message.contains('popular')
+        json = message.contains('sale')
+            ? {
+                'reply': 'Here are our current offers.',
+                'offers': [
+                  {'title': 'Discount: Heels', 'path': 'shop/Shoes'},
+                ],
+              }
+            : message.contains('popular')
             ? {
                 'reply': 'Try our Rose Tea.',
                 'handoff': false,
@@ -78,6 +85,13 @@ void main() {
       'from': 'helper',
       'text': 'Try our Rose Tea.',
     });
+  });
+
+  testWidgets('an offer is shown with its link', (tester) async {
+    await pumpChat(tester);
+    await ask(tester, 'any sale?');
+    expect(find.text('Discount: Heels'), findsOneWidget);
+    expect(find.textContaining('/shop#shop/Shoes'), findsOneWidget);
   });
 
   testWidgets('the next question carries what was said before', (tester) async {

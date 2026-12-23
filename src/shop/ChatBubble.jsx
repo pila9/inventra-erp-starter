@@ -62,7 +62,8 @@ export function ChatBubble({ business }) {
       // The server wants only who said what, not the product buttons.
       const history = before.map(({ from, text: said }) => ({ from, text: said }));
       const result = await shopApi.chat({ message: question, history });
-      setLines((now) => [...now, { from: "helper", text: result.reply || noAnswer, products: result.products }]);
+      const { products, offers } = result;
+      setLines((now) => [...now, { from: "helper", text: result.reply || noAnswer, products, offers }]);
       if (result.handoff) setAskTeam(true);
     } catch (chatError) {
       setError(chatError.message);
@@ -131,6 +132,20 @@ export function ChatBubble({ business }) {
                         <small>{productLink(product.id)}</small>
                       </span>
                       <b>${product.price.toFixed(2)}</b>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {line.offers?.length > 0 && (
+              <ul className="chat-products" aria-label="Offers">
+                {line.offers.map((offer) => (
+                  <li key={offer.title}>
+                    <a href={`#${offer.path}`} onClick={() => setOpen(false)}>
+                      <span>
+                        {offer.title}
+                        <small>{`${window.location.origin}/shop#${offer.path}`}</small>
+                      </span>
                     </a>
                   </li>
                 ))}
