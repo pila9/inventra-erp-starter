@@ -3,6 +3,7 @@ import { config } from "../../config.js";
 import { askAi } from "../../lib/ai.js";
 import { prisma } from "../../lib/prisma.js";
 import { telegramCall } from "../../lib/telegram.js";
+import { offerAnswer } from "./helperbot.offers.js";
 import { namedProducts, productFacts } from "./helperbot.products.js";
 
 type TelegramMessage = {
@@ -125,6 +126,8 @@ export function forSignedIn(text: string) {
  * when nothing could answer. The website has no chat to reply into, so it then asks for contact details.
  */
 export async function answerWebQuestion(question: string, history: ChatLine[], signedIn = false) {
+  const offer = await offerAnswer(question);
+  if (offer) return { ...offer, handoff: false, byAi: false };
   const answers = await prisma.botAnswer.findMany({ where: { active: true }, orderBy: { id: "asc" } });
   const match = findAnswer(question, answers);
   if (match) {
@@ -200,6 +203,15 @@ export async function withProductLinks(reply: string) {
   return [reply, ...links].join("\n\n");
 }
 
+/** The offers answer for Telegram, with a web link under each offer. */
+async function offerText(question: string) {
+  const offer = await offerAnswer(question);
+  if (!offer) return null;
+  if (!URL.canParse(config.adminUrl)) return offer.reply;
+  const origin = new URL(config.adminUrl).origin;
+  return [offer.reply, ...offer.offers.map((item) => `🏷 ${item.title}\n${origin}/shop#${item.path}`)].join("\n\n");
+}
+
 /** Handles one message sent to the helper bot. Never throws: Telegram would send the same message again. */
 export async function handleUpdate(update: TelegramUpdate) {
   const helper = config.helperBot;
@@ -216,6 +228,11 @@ export async function handleUpdate(update: TelegramUpdate) {
     if (trial !== undefined && !message.reply_to_message) {
       if (!trial) {
         await send(ownerChat, "Type /test and a question, for example: /test where is my order");
+        return;
+      }
+      const offers = await offerText(trial.slice(0, 1000));
+      if (offers) {
+        await send(ownerChat, `🧪 A customer would get:\n${offers}\n\n(Test only: nothing was sent or saved.)`);
         return;
       }
       const answers = await prisma.botAnswer.findMany({ where: { active: true }, orderBy: { id: "asc" } });
@@ -268,6 +285,11 @@ export async function handleUpdate(update: TelegramUpdate) {
       text: (await greeting(answers)).slice(0, 4000),
       reply_markup: keyboard.length ? { keyboard, resize_keyboard: true } : undefined,
     });
+    return;
+  }
+  const offers = await offerText(text);
+  if (offers) {
+    await send(message.chat.id, offers);
     return;
   }
   const found = findAnswer(text, answers);

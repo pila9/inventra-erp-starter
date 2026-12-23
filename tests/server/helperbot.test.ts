@@ -582,6 +582,30 @@ test("website chat: the AI is told the shop's products and best sellers, without
   }
 });
 
+test("chat and bot: asking about promotions gives the shop's offers with links, without the AI", async () => {
+  const { prisma } = await import("../../server/src/lib/prisma.js");
+  await prisma.shopSlide.deleteMany();
+  await prisma.shopSlide.create({ data: { label: "Discount", title: "Heels", section: "Shoes", image: "x" } });
+  aiCalls.length = 0;
+  const web = (await chat("Any promotion now?")).body;
+  assert.match(web.reply, /current offers/);
+  assert.deepEqual(web.offers, [{ title: "Discount: Heels", path: "shop/Shoes" }]);
+  assert.match((await chat("តើមានប្រូម៉ូសិនទេ?")).body.reply, /ប្រូម៉ូសិនបច្ចុប្បន្ន/);
+  assert.match((await chat("How do I use a promo code?")).body.reply, /Promo code box/, "codes keep their answer");
+
+  process.env.ADMIN_URL = "https://shop.example/admin";
+  sent = [];
+  try {
+    await fromCustomer(556, "any sale?");
+    const told = String(sent.find((message) => String(message.chat_id) === "556")?.text);
+    assert.match(told, /Discount: Heels\nhttps:\/\/shop\.example\/shop#shop\/Shoes$/);
+    assert.equal(aiCalls.length, 0);
+  } finally {
+    delete process.env.ADMIN_URL;
+    await prisma.shopSlide.deleteMany();
+  }
+});
+
 test("website chat: empty, too long and broken requests are refused with a clear message", async () => {
   assert.equal((await chat("   ")).status, 400);
   assert.equal((await chat(42)).status, 400);

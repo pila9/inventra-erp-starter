@@ -222,6 +222,9 @@ A bot that answers simple questions on Telegram, and calls you when it cannot.
 - **Chat in the phone app.** The app has the same chat, opened with the round chat button on the Home, Shop and Account
   tabs. It gives the same answers, uses the same AI and the same limits, and its "Ask the team" form makes a Support
   ticket with the subject "App chat". Customers need the new app version to see it.
+- **Promotions in chat.** When a customer asks about a promotion, discount or sale, the website chat, app chat and
+  Telegram bot reply with the offers on your home page slider, each with a link to its section. Change the slides in
+  admin to change the answer. Questions about a promo code keep their own answer. No AI is used.
 - **AI helper (optional).** When no keyword matches, an AI can answer from your own answers and your phone, email and
   address in Settings, and from your shop's products (name, price, size, color, in stock or sold out, and your best
   sellers by number ordered, never stock or sales counts). When an answer names products, the customer also gets a

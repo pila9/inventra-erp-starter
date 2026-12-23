@@ -389,7 +389,9 @@ class ChatLine {
     required this.fromCustomer,
     required this.text,
     this.products = const [],
+    this.offers = const [],
   });
+  final List<ChatOffer> offers;
   final bool fromCustomer;
   final String text;
 
@@ -404,7 +406,13 @@ class ChatLine {
 
 /// The helper's answer. [reply] is null when nothing could answer, and [handoff] means a person should follow up.
 class ChatReply {
-  const ChatReply({this.reply, this.handoff = false, this.products = const []});
+  const ChatReply({
+    this.reply,
+    this.handoff = false,
+    this.products = const [],
+    this.offers = const [],
+  });
+  final List<ChatOffer> offers;
   final String? reply;
   final bool handoff;
   final List<ChatProduct> products;
@@ -412,11 +420,25 @@ class ChatReply {
   factory ChatReply.fromJson(Map<String, dynamic> json) => ChatReply(
     reply: json['reply'] as String?,
     handoff: json['handoff'] == true,
+    offers: [
+      for (final item in (json['offers'] as List?) ?? const [])
+        ChatOffer.fromJson(item as Map<String, dynamic>),
+    ],
     products: [
       for (final item in (json['products'] as List?) ?? const [])
         ChatProduct.fromJson(item as Map<String, dynamic>),
     ],
   );
+}
+
+/// A current offer in a chat answer: its words and the shop page with its products.
+class ChatOffer {
+  const ChatOffer({required this.title, required this.path});
+  final String title;
+  final String path;
+
+  factory ChatOffer.fromJson(Map<String, dynamic> json) =>
+      ChatOffer(title: json['title'] as String, path: json['path'] as String);
 }
 
 /// A product named in a chat answer.
