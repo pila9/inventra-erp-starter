@@ -546,6 +546,33 @@ test("website chat: a signed-in customer is not told to sign in", async () => {
   assert.match(refund.body.reply, /To ask for a refund: open My orders/);
 });
 
+test("website chat: the AI is told the shop's products and best sellers, without stock numbers", async () => {
+  const { prisma } = await import("../../server/src/lib/prisma.js");
+  const shopProduct = { category: "Finished Good", shopCategory: "Skincare", unitPrice: 4.5 };
+  const tea = await prisma.product.create({ data: { ...shopProduct, name: "Rose Tea", sku: "CHAT-1", stock: 37 } });
+  await prisma.product.create({ data: { ...shopProduct, name: "Mint Balm", sku: "CHAT-2", stock: 0 } });
+  await prisma.salesOrder.create({
+    data: {
+      customer: "Sokha",
+      totalAmount: 9,
+      items: { create: { productId: tea.id, productName: tea.name, sku: tea.sku, quantity: 2, unitPrice: 4.5 } },
+    },
+  });
+  process.env.AI_API_KEY = "ai-test-key";
+  aiReply = "Our top product is Rose Tea, $4.50.";
+  aiCalls.length = 0;
+  try {
+    assert.equal((await chat("What is your top product?")).body.reply, aiReply);
+    const told = JSON.stringify(aiCalls[0].body);
+    assert.match(told, /Best sellers \(most ordered first\): 1\. Rose Tea/);
+    assert.match(told, /Rose Tea \| Skincare \| \$4\.50 \| in stock/);
+    assert.match(told, /Mint Balm \| Skincare \| \$4\.50 \| sold out/);
+    assert.doesNotMatch(told, /\b37\b/);
+  } finally {
+    delete process.env.AI_API_KEY;
+  }
+});
+
 test("website chat: empty, too long and broken requests are refused with a clear message", async () => {
   assert.equal((await chat("   ")).status, 400);
   assert.equal((await chat(42)).status, 400);
