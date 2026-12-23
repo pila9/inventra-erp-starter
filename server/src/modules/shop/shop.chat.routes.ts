@@ -5,6 +5,7 @@ import { route } from "../../lib/route.js";
 import { notifyOwner } from "../../lib/telegram.js";
 import { isRecord } from "../../lib/validation.js";
 import { answerWebQuestion, type ChatLine } from "../helperbot/helperbot.service.js";
+import { findShopCustomer } from "./shop.session.js";
 
 /** The website chat. PUBLIC, so it is limited per visitor, and the AI also has a daily limit for everyone. */
 export const shopChatRouter = Router();
@@ -40,7 +41,8 @@ shopChatRouter.post(
     );
     const parsed = parseChat(request.body);
     if (typeof parsed === "string") throw new HttpError(400, parsed);
-    const { reply, handoff, byAi } = await answerWebQuestion(parsed.question, parsed.history);
+    const signedIn = Boolean(await findShopCustomer(request));
+    const { reply, handoff, byAi } = await answerWebQuestion(parsed.question, parsed.history, signedIn);
     // Like the Telegram bot: the owner sees what the AI said to a customer, so a wrong answer is caught early.
     if (reply && byAi) {
       await notifyOwner(

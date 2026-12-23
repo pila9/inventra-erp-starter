@@ -96,6 +96,11 @@ export function ChatBubble({ business }) {
           <X size={20} aria-hidden="true" />
         </button>
       </header>
+      {business?.telegram && (
+        <a className="chat-telegram" href={business.telegram} target="_blank" rel="noopener noreferrer">
+          <Send size={16} aria-hidden="true" /> Chat on Telegram instead
+        </a>
+      )}
       <div className="chat-messages" role="log" aria-live="polite">
         <p className="chat-line helper">
           Hello! Ask me about delivery, payment, promo codes or your order. Please do not type payment details here.

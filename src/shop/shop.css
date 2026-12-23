@@ -2087,3 +2087,18 @@ section > h2 {
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* Lets a customer move to Telegram at any point in the website chat. */
+.chat-telegram {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+  background: #eaf4fb;
+  color: #1d6fa5;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
