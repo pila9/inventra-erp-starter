@@ -110,24 +110,48 @@ export type ChatLine = { from: "customer" | "helper"; text: string };
  * `handoff` is true when a person should follow up (a problem answer, or nothing could answer), and `reply` is null
  * when nothing could answer. The website has no chat to reply into, so it then asks for contact details.
  */
-export async function answerWebQuestion(question: string, history: ChatLine[]) {
+/** Takes the "sign in first" step out of an answer, for a customer who is already signed in. */
+export function forSignedIn(text: string) {
+  const numbered = /^1\. Sign in or create an account\. /i;
+  const cleaned = numbered.test(text)
+    ? text.replace(numbered, "").replace(/\b([2-9])\. /g, (_, step) => `${Number(step) - 1}. `)
+    : text;
+  return cleaned
+    .replace(/\bYou must be signed in to use a promo code\. ?/gi, "")
+    .replace(/ ?\(sign in on the website or in the app\)/gi, "")
+    .replace(/: sign in, /gi, ": ")
+    .replace(/(^|[.!?] )Sign in, (\w)/g, (_, start, letter) => start + letter.toUpperCase());
+}
+
+export async function answerWebQuestion(question: string, history: ChatLine[], signedIn = false) {
   const answers = await prisma.botAnswer.findMany({ where: { active: true }, orderBy: { id: "asc" } });
   const match = findAnswer(question, answers);
-  if (match) return { reply: await fillAnswer(match.answer), handoff: match.alertOwner, byAi: false };
-  const reply = await aiAnswer(question, answers, history);
+  if (match) {
+    const text = await fillAnswer(match.answer);
+    return { reply: signedIn ? forSignedIn(text) : text, handoff: match.alertOwner, byAi: false };
+  }
+  const reply = await aiAnswer(question, answers, history, signedIn);
   return reply ? { reply, handoff: false, byAi: true } : { reply: null, handoff: true, byAi: false };
 }
 
 /** Cambodia's date, so the daily AI limit restarts at local midnight. */
 const todayInCambodia = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
 
-async function aiRules(answers: Answer[]) {
+async function aiRules(answers: Answer[], signedIn: boolean) {
   const settings = await prisma.appSettings.findUnique({ where: { id: 1 } });
-  const facts = await Promise.all(answers.map(async (answer) => `- ${await fillAnswer(answer.answer)}`));
+  const facts = await Promise.all(
+    answers.map(async (answer) => {
+      const text = await fillAnswer(answer.answer);
+      return `- ${signedIn ? forSignedIn(text) : text}`;
+    }),
+  );
   return [
     `You are the customer service helper for ${settings?.businessName || "an online shop"}, an online shop in Cambodia.`,
     "Answer the customer's question using ONLY the facts below.",
     "Rules:",
+    ...(signedIn
+      ? ["- The customer is ALREADY signed in to the shop. Never tell them to sign in or create an account."]
+      : []),
     "- LANGUAGE: look at the customer's newest message. If it is written in Khmer (ភាសាខ្មែរ), write your WHOLE reply in natural, polite Khmer, translating the facts below, even though the facts are in English. If it is in English, reply in English. Keep numbers, names, phone numbers and order numbers exactly as they are.",
     "- Keep it short: 1 to 4 plain sentences.",
     "- Never promise a refund, price, discount, delivery time or date. Never invent facts, products, links or phone numbers.",
@@ -144,7 +168,7 @@ async function aiRules(answers: Answer[]) {
  * The AI's answer to a question the keywords could not answer, or null: the AI is off, today's limit is used up,
  * it failed, or it chose to hand over to the owner. A null always leads to the owner, as before.
  */
-export async function aiAnswer(question: string, answers: Answer[], history: ChatLine[] = []) {
+export async function aiAnswer(question: string, answers: Answer[], history: ChatLine[] = [], signedIn = false) {
   const ai = config.ai;
   if (!ai) return null;
   const used = await prisma.aiUsage.upsert({
@@ -156,7 +180,7 @@ export async function aiAnswer(question: string, answers: Answer[], history: Cha
   const earlier = history.length
     ? `Earlier in this chat:\n${history.map((line) => `${line.from === "customer" ? "Customer" : "Helper"}: ${line.text}`).join("\n")}\n\nNew question from the customer:\n`
     : "";
-  const reply = await askAi(await aiRules(answers), earlier + question);
+  const reply = await askAi(await aiRules(answers, signedIn), earlier + question);
   if (!reply || /^\s*HANDOFF\b/i.test(reply) || reply.length > 1500) return null;
   return reply;
 }

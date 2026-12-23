@@ -535,6 +535,17 @@ test("website chat: with the AI off, an unknown question offers the contact form
   assert.match(String(ticket?.description), /Do you sell face masks/);
 });
 
+test("website chat: a signed-in customer is not told to sign in", async () => {
+  const before = await chat("How do I use a promo code?");
+  assert.match(before.body.reply, /^Sign in, add products/);
+  const shopper = { name: "Chat Shopper", email: "chat-shopper@example.com", password: "shopper-password" };
+  assert.equal((await call("POST", "/shop/account/register", shopper)).status, 201);
+  const promo = await chat("How do I use a promo code?");
+  assert.match(promo.body.reply, /^Add products to your bag/);
+  const refund = await chat("I want a refund");
+  assert.match(refund.body.reply, /To ask for a refund: open My orders/);
+});
+
 test("website chat: empty, too long and broken requests are refused with a clear message", async () => {
   assert.equal((await chat("   ")).status, 400);
   assert.equal((await chat(42)).status, 400);
