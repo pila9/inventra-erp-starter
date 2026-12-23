@@ -2080,6 +2080,18 @@ section > h2 {
   text-decoration: none;
 }
 
+.chat-products span {
+  display: grid;
+  min-width: 0;
+}
+
+.chat-products small {
+  color: #1d6fa5;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+}
+
 /* Put the shop on the home screen. */
 .install-tip {
   display: grid;

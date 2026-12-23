@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
 import 'models.dart';
@@ -84,7 +85,11 @@ class _ChatScreenState extends State<ChatScreen> {
       if (!mounted) return;
       setState(() {
         _lines.add(
-          ChatLine(fromCustomer: false, text: result.reply ?? _noAnswer),
+          ChatLine(
+            fromCustomer: false,
+            text: result.reply ?? _noAnswer,
+            products: result.products,
+          ),
         );
         if (result.handoff) _askTeam = true;
       });
@@ -147,6 +152,24 @@ class _ChatScreenState extends State<ChatScreen> {
       child: Text(
         text,
         style: TextStyle(color: mine ? Colors.white : AppColors.plum),
+      ),
+    ),
+  );
+
+  /// Opens the product's page on the shop website.
+  Widget _productLink(ChatProduct product) => Card(
+    margin: const EdgeInsets.symmetric(vertical: 2),
+    child: ListTile(
+      dense: true,
+      title: Text('${product.name}  \$${product.price.toStringAsFixed(2)}'),
+      subtitle: Text(
+        productLink(product.id),
+        style: const TextStyle(decoration: TextDecoration.underline),
+      ),
+      trailing: const Icon(Icons.open_in_new, size: 18),
+      onTap: () => launchUrl(
+        Uri.parse(productLink(product.id)),
+        mode: LaunchMode.externalApplication,
       ),
     ),
   );
@@ -216,8 +239,10 @@ class _ChatScreenState extends State<ChatScreen> {
                         ),
                     ],
                   ),
-                for (final line in _lines)
+                for (final line in _lines) ...[
                   _bubble(line.text, mine: line.fromCustomer),
+                  for (final product in line.products) _productLink(product),
+                ],
                 if (_busy) _bubble('Typing…', mine: false),
                 if (_error != null) ErrorText(_error!),
                 if (_askTeam && !_sent) _teamForm(),

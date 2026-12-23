@@ -2,6 +2,7 @@ import { MessageCircle, Send, X } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useSubmit } from "../hooks/useSubmit.js";
 import { ChatLinks } from "./ChatLinks.jsx";
+import { productLink } from "./ShareButton.jsx";
 import { shopApi } from "./shopApi.js";
 
 const quickQuestions = [
@@ -125,7 +126,10 @@ export function ChatBubble({ business }) {
                   <li key={product.id}>
                     {/* The chat closes so the product can be seen; its lines are still there when reopened. */}
                     <a href={`#product/${product.id}`} onClick={() => setOpen(false)}>
-                      <span>{product.name}</span>
+                      <span>
+                        {product.name}
+                        <small>{productLink(product.id)}</small>
+                      </span>
                       <b>${product.price.toFixed(2)}</b>
                     </a>
                   </li>
