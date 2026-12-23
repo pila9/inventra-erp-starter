@@ -217,6 +217,8 @@ A bot that answers simple questions on Telegram, and calls you when it cannot.
   chat, the AI and Khmer work the same. Share the link `https://inventra-erp-starter.vercel.app/shop#contact` to
   show customers. Nothing is published and nothing costs money. The Flutter phone app is a separate thing for the
   stores, and it needs paid Apple and Google accounts.
+- **Telegram from the website chat.** The website chat has a "Chat on Telegram instead" button at the top when a
+  Telegram link is set in Settings. Customers who tap it talk to the Telegram helper bot.
 - **Chat in the phone app.** The app has the same chat, opened with the round chat button on the Home, Shop and Account
   tabs. It gives the same answers, uses the same AI and the same limits, and its "Ask the team" form makes a Support
   ticket with the subject "App chat". Customers need the new app version to see it.
