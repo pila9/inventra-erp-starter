@@ -385,9 +385,16 @@ String money(double amount) => '\$${amount.toStringAsFixed(2)}';
 
 /// One line of the chat with the shop's helper.
 class ChatLine {
-  const ChatLine({required this.fromCustomer, required this.text});
+  const ChatLine({
+    required this.fromCustomer,
+    required this.text,
+    this.products = const [],
+  });
   final bool fromCustomer;
   final String text;
+
+  /// Products the answer names, shown as links under it. Not sent back to the server.
+  final List<ChatProduct> products;
 
   Map<String, String> toJson() => {
     'from': fromCustomer ? 'customer' : 'helper',
@@ -397,12 +404,35 @@ class ChatLine {
 
 /// The helper's answer. [reply] is null when nothing could answer, and [handoff] means a person should follow up.
 class ChatReply {
-  const ChatReply({this.reply, this.handoff = false});
+  const ChatReply({this.reply, this.handoff = false, this.products = const []});
   final String? reply;
   final bool handoff;
+  final List<ChatProduct> products;
 
   factory ChatReply.fromJson(Map<String, dynamic> json) => ChatReply(
     reply: json['reply'] as String?,
     handoff: json['handoff'] == true,
+    products: [
+      for (final item in (json['products'] as List?) ?? const [])
+        ChatProduct.fromJson(item as Map<String, dynamic>),
+    ],
+  );
+}
+
+/// A product named in a chat answer.
+class ChatProduct {
+  const ChatProduct({
+    required this.id,
+    required this.name,
+    required this.price,
+  });
+  final int id;
+  final String name;
+  final double price;
+
+  factory ChatProduct.fromJson(Map<String, dynamic> json) => ChatProduct(
+    id: json["id"] as int,
+    name: json["name"] as String,
+    price: (json["price"] as num).toDouble(),
   );
 }

@@ -1,7 +1,8 @@
 import { MessageCircle, Send, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useSubmit } from "../hooks/useSubmit.js";
 import { ChatLinks } from "./ChatLinks.jsx";
+import { productLink } from "./ShareButton.jsx";
 import { shopApi } from "./shopApi.js";
 
 const quickQuestions = [
@@ -58,8 +59,10 @@ export function ChatBubble({ business }) {
     setError("");
     setBusy(true);
     try {
-      const result = await shopApi.chat({ message: question, history: before });
-      setLines((now) => [...now, { from: "helper", text: result.reply || noAnswer }]);
+      // The server wants only who said what, not the product buttons.
+      const history = before.map(({ from, text: said }) => ({ from, text: said }));
+      const result = await shopApi.chat({ message: question, history });
+      setLines((now) => [...now, { from: "helper", text: result.reply || noAnswer, products: result.products }]);
       if (result.handoff) setAskTeam(true);
     } catch (chatError) {
       setError(chatError.message);
@@ -115,9 +118,25 @@ export function ChatBubble({ business }) {
           </div>
         )}
         {lines.map((line, index) => (
-          <p key={index} className={`chat-line ${line.from}`}>
-            {line.text}
-          </p>
+          <Fragment key={index}>
+            <p className={`chat-line ${line.from}`}>{line.text}</p>
+            {line.products?.length > 0 && (
+              <ul className="chat-products" aria-label="Products">
+                {line.products.map((product) => (
+                  <li key={product.id}>
+                    {/* The chat closes so the product can be seen; its lines are still there when reopened. */}
+                    <a href={`#product/${product.id}`} onClick={() => setOpen(false)}>
+                      <span>
+                        {product.name}
+                        <small>{productLink(product.id)}</small>
+                      </span>
+                      <b>${product.price.toFixed(2)}</b>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Fragment>
         ))}
         {busy && <p className="chat-line helper chat-typing">Typing…</p>}
         {error && (

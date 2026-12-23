@@ -502,7 +502,7 @@ test("website chat: with no keyword the AI answers with the chat so far, and the
       { from: "customer", text: "hi there" },
       { from: "helper", text: "Hello! How can I help?" },
     ]);
-    assert.deepEqual(result.body, { reply: aiReply, handoff: false });
+    assert.deepEqual(result.body, { reply: aiReply, handoff: false, products: [] }, "no product is named here");
     const sentToAi = (aiCalls[0].body as unknown as { contents: { parts: { text: string }[] }[] }).contents[0].parts[0]
       .text;
     assert.match(sentToAi, /Earlier in this chat:\nCustomer: hi there\nHelper: Hello! How can I help\?/);
@@ -562,13 +562,22 @@ test("website chat: the AI is told the shop's products and best sellers, without
   aiReply = "Our top product is Rose Tea, $4.50.";
   aiCalls.length = 0;
   try {
-    assert.equal((await chat("What is your top product?")).body.reply, aiReply);
+    const answer = (await chat("What is your top product?")).body;
+    assert.equal(answer.reply, aiReply);
+    assert.deepEqual(answer.products, [{ id: tea.id, name: "Rose Tea", price: 4.5 }]);
+    // Telegram has no buttons of ours, so the customer gets web links.
+    process.env.ADMIN_URL = "https://shop.example/admin";
+    sent = [];
+    await fromCustomer(555, "Which one is popular?");
+    const told555 = sent.find((message) => String(message.chat_id) === "555")?.text;
+    assert.ok(String(told555).endsWith(`https://shop.example/shop#product/${tea.id}`), String(told555));
     const told = JSON.stringify(aiCalls[0].body);
     assert.match(told, /Best sellers \(most ordered first\): 1\. Rose Tea/);
     assert.match(told, /Rose Tea \| Skincare \| \$4\.50 \| in stock/);
     assert.match(told, /Mint Balm \| Skincare \| \$4\.50 \| sold out/);
     assert.doesNotMatch(told, /\b37\b/);
   } finally {
+    delete process.env.ADMIN_URL;
     delete process.env.AI_API_KEY;
   }
 });

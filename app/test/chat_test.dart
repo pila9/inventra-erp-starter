@@ -20,7 +20,15 @@ void main() {
       if (request.url.path.endsWith('/shop/chat')) {
         chats.add(body);
         final message = (body['message'] as String).toLowerCase();
-        json = message.contains('delivery')
+        json = message.contains('popular')
+            ? {
+                'reply': 'Try our Rose Tea.',
+                'handoff': false,
+                'products': [
+                  {'id': 7, 'name': 'Rose Tea', 'price': 4.5},
+                ],
+              }
+            : message.contains('delivery')
             ? {'reply': 'We call you to arrange delivery.', 'handoff': false}
             : message.contains('problem')
             ? {'reply': 'I am sorry about that.', 'handoff': true}
@@ -58,6 +66,18 @@ void main() {
     expect(fake.chats.single['history'], isEmpty);
     expect(find.text('Ask the team'), findsNothing, reason: 'no hand-off yet');
     expect(find.text('Delivery'), findsNothing, reason: 'buttons are gone');
+  });
+
+  testWidgets('a named product is shown with its link', (tester) async {
+    final fake = await pumpChat(tester);
+    await ask(tester, 'what is popular?');
+    expect(find.text('Rose Tea  \$4.50'), findsOneWidget);
+    expect(find.textContaining('/shop#product/7'), findsOneWidget);
+    await ask(tester, 'delivery?');
+    expect((fake.chats.last['history'] as List).last, {
+      'from': 'helper',
+      'text': 'Try our Rose Tea.',
+    });
   });
 
   testWidgets('the next question carries what was said before', (tester) async {
