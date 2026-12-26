@@ -11,13 +11,19 @@ const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce
 /** Promotion pictures that change on their own. Pauses while the visitor is reading or using it. */
 export function PromoSlider({ slides }) {
   const [position, setPosition] = useState(0);
-  const [playing, setPlaying] = useState(() => !reducedMotion());
+  // The server cannot ask the browser, so every page starts as "playing". The browser corrects it just after loading.
+  const [playing, setPlaying] = useState(true);
   const [held, setHeld] = useState(false);
   const touchStart = useRef(null);
   const count = slides.length;
   // Staff can remove slides while the page is open.
   const current = position % count;
   const go = (step) => setPosition((current + step + count) % count);
+
+  // People who asked their device for less motion get a paused slider.
+  useEffect(() => {
+    if (reducedMotion()) setPlaying(false);
+  }, []);
 
   useEffect(() => {
     if (!playing || held || count < 2) return undefined;
