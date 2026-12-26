@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "scripts": {
     "dev": "concurrently -k -n shop,admin,api \"npm:dev:web\" \"npm:dev:admin\" \"npm:dev:api\"",

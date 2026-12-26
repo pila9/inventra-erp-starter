@@ -3,13 +3,13 @@
     "web": {
       "root": "web",
       "framework": "nextjs",
-      "installCommand": "npm --prefix .. install",
+      "installCommand": "node ../scripts/vercel-install.mjs",
       "buildCommand": "npm --prefix .. run build:site"
     },
     "api": {
       "root": ".",
       "entrypoint": "api/index.ts",
-      "installCommand": "npm install",
+      "installCommand": "node scripts/vercel-install.mjs",
       "buildCommand": "prisma generate --schema=prisma/schema.postgresql.prisma",
       "functions": {
         "api/index.ts": {

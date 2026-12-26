@@ -11,3 +11,4 @@ dist-server
 *.db-shm
 *.db-wal
 web/public/admin
+.vercel-install.lock

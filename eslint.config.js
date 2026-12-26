@@ -28,7 +28,15 @@ export default tseslint.config(
     },
   },
   {
-    files: ["*.js", "tests/**/*.js", "web/*.js", "web/scripts/*.mjs", "web/lib/serverApi.js", "web/app/*.js"],
+    files: [
+      "*.js",
+      "tests/**/*.js",
+      "web/*.js",
+      "web/scripts/*.mjs",
+      "scripts/*.mjs",
+      "web/lib/serverApi.js",
+      "web/app/*.js",
+    ],
     languageOptions: { globals: globals.node },
   },
   prettier,
