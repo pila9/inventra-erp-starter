@@ -2,13 +2,17 @@ import { prisma } from "../../lib/prisma.js";
 
 const listed = 80;
 const best = 5;
+const shown = 3;
+
+/** Items left in the shop for testing payments must never be named to customers as a best seller. */
+const isTestItem = (name: string) => /\btest\b/i.test(name);
 
 /**
  * What the AI may say about the shop's products: only what any visitor can see on the website, with no stock or
  * sales counts. Best sellers are ranked by how many were ordered.
  */
 export async function productFacts() {
-  const products = await prisma.product.findMany({
+  let products = await prisma.product.findMany({
     where: { category: "Finished Good", shopCategory: { not: "" } },
     select: {
       id: true,
@@ -22,6 +26,7 @@ export async function productFacts() {
     },
     orderBy: { name: "asc" },
   });
+  products = products.filter((product) => !isTestItem(product.name));
   if (!products.length) return "Products: none are listed in the shop right now.";
 
   const sold = await prisma.salesOrderItem.groupBy({
@@ -81,4 +86,57 @@ export async function namedProducts(reply: string): Promise<NamedProduct[]> {
     .sort((a, b) => a.at - b.at)
     .slice(0, 3)
     .map(({ id, name, price }) => ({ id, name, price }));
+}
+
+const askedBest =
+  /\b(best[ -]?sell\w*|top[ -]?(selling|sellers?|products?|items?)|popular|hot (items?|products?)|most (popular|ordered|bought)|recommend\w*|suggest\w*)\b|លក់ដាច់|ពេញនិយម|ណែនាំ|ផលិតផលល្អ/i;
+const askedNew = /\b(new (arrivals?|products?|items?|stuff)|latest (products?|items?)|just arrived)\b|(ផលិតផល|ទំនិញ)ថ្មី/i;
+// A problem, an order or a code keeps its own answer.
+const somethingElse = /\b(codes?|coupons?|vouchers?|refund|wrong|problem|order|delivery|pay\w*)\b|កូដ|ការបញ្ជាទិញ/i;
+const khmerText = /[ក-៿]/;
+
+/**
+ * The answer to "what are your best sellers / what do you recommend / what is new?", from the shop's own list, with
+ * no AI: always in the customer's language, never a test item, never a sold out product. Null for other questions
+ * or when there is nothing to show, so the usual answers take over. The products come back for the links.
+ */
+export async function productAnswer(question: string) {
+  const wantsNew = askedNew.test(question);
+  if ((!wantsNew && !askedBest.test(question)) || somethingElse.test(question)) return null;
+  const inShop = (
+    await prisma.product.findMany({
+      where: { category: "Finished Good", shopCategory: { not: "" }, stock: { gt: 0 } },
+      select: { id: true, name: true, unitPrice: true },
+      orderBy: { id: "desc" },
+    })
+  ).filter((product) => !isTestItem(product.name));
+  let picks = inShop.slice(0, shown);
+  if (!wantsNew) {
+    const sold = await prisma.salesOrderItem.groupBy({
+      by: ["productId"],
+      where: { productId: { in: inShop.map((product) => product.id) }, order: { status: { not: "CANCELLED" } } },
+      _sum: { quantity: true },
+      orderBy: { _sum: { quantity: "desc" } },
+      take: shown,
+    });
+    const byId = new Map(inShop.map((product) => [product.id, product]));
+    const top = sold.flatMap((row) => byId.get(row.productId) ?? []);
+    if (top.length) picks = top;
+  }
+  if (!picks.length) return null;
+  const list = picks
+    .map((product, index) => `${index + 1}. ${product.name} ($${product.unitPrice.toFixed(2)})`)
+    .join(" ");
+  const khmer = khmerText.test(question);
+  const intro = wantsNew
+    ? khmer
+      ? "ផលិតផលថ្មីរបស់យើង៖"
+      : "Our newest products:"
+    : khmer
+      ? "ផលិតផលលក់ដាច់បំផុតរបស់យើង៖"
+      : "Our best sellers:";
+  return {
+    reply: `${intro} ${list}`,
+    products: picks.map((product) => ({ id: product.id, name: product.name, price: product.unitPrice })),
+  };
 }
