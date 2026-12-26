@@ -10,3 +10,4 @@ dist-server
 *.db-journal
 *.db-shm
 *.db-wal
+web/public/admin

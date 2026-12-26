@@ -13,7 +13,7 @@ npm install
 cp .env.example .env     # then fill in .env (see below)
 npm run db:push          # creates the local SQLite database
 npm run db:seed          # sample products
-npm run dev              # open http://localhost:5178/admin and /shop
+npm run dev              # open http://localhost:5178/shop and /admin
 npm run verify           # should pass before you change anything
 ```
 
@@ -32,10 +32,11 @@ Working with an AI tool: open the project folder and let it read `CLAUDE.md`, th
 
 | Part | Technology |
 | --- | --- |
-| Frontend (two apps) | React 18, Vite, plain JavaScript and CSS (no UI framework) |
+| Customer shop (`web/`) | Next.js 16, React 19, plain JavaScript and CSS (no UI framework) |
+| Admin (`src/`) | React 18, Vite, plain JavaScript and CSS |
 | API | Express 4 + TypeScript (ES modules; imports end in `.js`) |
 | Database | Prisma 6. **SQLite** locally, **PostgreSQL (Neon)** in production |
-| Hosting | Vercel: static frontend + one serverless function (`api/index.ts`) for the API |
+| Hosting | Vercel: the Next.js site (which also serves the built admin files) + one serverless function (`api/index.ts`) for the API |
 | Tests | `node:test` through `tsx` (API tests use a temporary SQLite file) |
 | Libraries worth knowing | `read-excel-file` / `write-excel-file` (Excel import and example file), `lucide-react` (icons) |
 
@@ -43,21 +44,43 @@ Node 20+ and npm are required.
 
 ## 2. The two websites
 
-One repository builds two single-page apps (Vite multi-page, see `vite.config.js`):
-
-| App | HTML entry | Code | Address |
+| Site | Technology | Code | Address |
 | --- | --- | --- | --- |
-| Admin ERP | `index.html` | `src/main.jsx` → `src/App.jsx` → `src/Workspace.jsx` | `/admin` |
-| Customer shop | `shop.html` | `src/shop/main.jsx` → `src/shop/ShopApp.jsx` | `/` and `/shop` |
+| Customer shop | **Next.js** (App Router, React 19, plain JavaScript) | `web/` | `/` (goes to `/shop`) and `/shop/...` |
+| Admin ERP | Vite + React 18 single-page app | `index.html`, `src/main.jsx` → `src/App.jsx` → `src/Workspace.jsx` | `/admin` |
 
-- Shop navigation uses the URL **hash** (`/shop#account`, `/shop#product/12`), so `/shop/anything-else` just
-  shows the shop. Admin navigation also uses hashes (`/admin#inventory`).
-- **Addresses in production** are set in `vercel.json` (redirect `/` → `/shop`, rewrites for `/admin`, `/shop`,
-  and `/api/*` → the function, an `X-Robots-Tag: noindex` header on `/admin`).
-- **Addresses in development** are replicated by the `siteAddresses()` plugin in `vite.config.js`. If you add a
-  route, change **both** files.
-- Both apps call the same API under `/api`. In development Vite proxies `/api` to the Node API
-  (`changeOrigin: false`, so the `Host` header stays `localhost:5178`; the OAuth redirect address depends on it).
+Both call the same API under `/api` (Express, `server/`).
+
+**Shop addresses** (real paths, so Google and link previews work):
+
+| Address | Page |
+| --- | --- |
+| `/shop` | Home (slides, sections) |
+| `/shop/all`, `/shop/Dresses` (any section) | Catalog |
+| `/shop/p/<id>` | Product (`<id>` is the lowest product id of the item) |
+| `/shop/search?q=...` | Search (not indexed) |
+| `/shop/bag`, `/shop/account` | Bag and checkout, sign in / My orders (not indexed) |
+| `/shop/contact`, `/shop/privacy`, `/shop/delete-data` | Help and policy pages |
+| `/sitemap.xml`, `/robots.txt` | For search engines (built from the live catalog) |
+
+- Old links like `/shop#product/12`, `/shop#shop/Dresses`, `/shop?signin=connected#account` still work: the page
+  (`ShopShell.jsx`) reads the `#hash` once and moves to the new path (`web/lib/routes.js`, tested in
+  `tests/web/routes.test.js`). The phone app, the Telegram helper bot and the server's social sign-in return still use
+  the old style on purpose, so they keep working unchanged.
+- The product pages and lists are **rendered on the server** with the title, description, canonical address, Open Graph
+  and Twitter tags and product JSON-LD (`web/app/shop/p/[id]/page.jsx`). Sign-in, bag and checkout run in the browser.
+  The server fetches `GET /api/shop` (`web/lib/serverApi.js`) on every visit, so prices and stock are never stale.
+- Shared shop state (products, bag, signed-in customer) lives in `components/ShopProvider.jsx`; `components/Views.jsx`
+  connects each page to it. The older shop components are in `web/components/`, the styles in `web/app/shop.css`.
+- `web/hooks/`, `web/lib/format.js`, `client.js` and a few more files are **copies** of small admin helpers from `src/`
+  (the shop must not depend on the admin code). Fix a bug in both if it applies to both.
+- Admin navigation uses hashes (`/admin#inventory`). The admin is built by Vite (`base: "/admin/"`) **into
+  `web/public/admin`**, so the Next.js site serves it as plain files (`X-Robots-Tag: noindex` is set in
+  `web/next.config.js`, and `robots.txt` disallows `/admin`).
+- **Development:** `npm run dev` starts three programs. The address you open is `http://localhost:5178` (Next.js,
+  `VITE_PORT`). It forwards `/api` to the API (`API_PORT`) and `/admin` to the Vite admin server (`ADMIN_PORT`,
+  default `VITE_PORT + 1`). The `Host` header is kept as `localhost:5178`; the OAuth redirect address depends on it.
+- **Production** is described in section 11 (`vercel.json`).
 
 ## 3. Repository map
 
@@ -82,8 +105,13 @@ src/
   Workspace.jsx         Signed-in admin shell: wires feature hooks, sidebar, screens
   config/modules.js     Sidebar entries and who may open them
   features/<screen>/    Page + dialogs + tables + use<Name>.js hook for one admin screen
-  shop/                 The whole customer shop (own CSS: shop.css)
   components/, hooks/, api/, utils/, constants/, styles/   Shared admin code
+web/                    The customer shop (Next.js). Own package.json and node_modules
+  app/                  Pages (App Router), layout, sitemap, robots, shop.css
+  components/           Shop screens (client components) and the shared-state provider
+  lib/, hooks/          Shop helpers (API client, cart, routes, server fetch)
+  public/               manifest.webmanifest, icons/; admin/ is the generated admin build (not in git)
+  scripts/dev.mjs       Starts Next.js with the ports from .env
 tests/server, tests/web API tests and pure-function tests
 ```
 
@@ -192,13 +220,14 @@ console settings do not change: the redirect address is still the server's own `
 
 ## 8. Configuration
 
-All variables are read in `server/src/config.ts` (never elsewhere). Copy `.env.example` to `.env`.
+All API variables are read in `server/src/config.ts` (never elsewhere). The only exceptions are the few ports and addresses the shop website needs (`web/next.config.js`, `web/lib/serverApi.js`, `web/scripts/dev.mjs`); they hold no secrets. Copy `.env.example` to `.env`.
 
 | Variable | Needed | Purpose |
 | --- | :-: | --- |
 | `DATABASE_URL` | yes | SQLite file locally (`file:./dev.db`); Neon **pooled** URL on Vercel |
 | `DATABASE_URL_UNPOOLED` | prod | Neon direct URL (schema changes) |
-| `API_PORT`, `VITE_PORT` | no | Dev ports (API 3001, web 5178 in `.env.example`) |
+| `API_PORT`, `VITE_PORT`, `ADMIN_PORT` | no | Dev ports (API 3001, shop 5178 in `.env.example`; admin defaults to `VITE_PORT + 1`) |
+| `API_ORIGIN`, `SITE_ORIGIN` | no | Only for `web/`: where the API is, and the public address used in sitemap and tags. Both are worked out automatically on Vercel and locally; set them only if the API lives on another address |
 | `AUTH_SETUP_SECRET` | first run | ≥ 32 random chars; used once by the setup screen to create the first admin |
 | `VITE_SHOW_DEMO_LOGINS` | no | `false` hides demo buttons **and unlocks** the demo accounts. Build-time (`VITE_`), so redeploy after changing |
 | `GOOGLE_CLIENT_ID` / `_SECRET` | no | Enables "Continue with Google" (both required) |
@@ -223,7 +252,7 @@ cp .env.example .env
 npm run db:push        # create the SQLite database
 npm run db:seed        # sample products (only if empty)
 npm run dev            # web + API; open /admin and /shop
-npm run verify         # lint + format check + tests + build (same as CI)
+npm run verify         # lint + format check + tests + admin build + shop build (same as CI)
 ```
 
 - The API restarts on every server file change. After `prisma generate` (schema change) restart the API
@@ -251,7 +280,7 @@ npm run verify         # lint + format check + tests + build (same as CI)
 
 1. Branch → commit → PR to `main`. CI runs `npm run verify`.
 2. Run the Neon SQL (§10) if the schema changed.
-3. Merge. Vercel builds `main` and updates production (`npm run vercel-build` = generate PostgreSQL client + build).
+3. Merge. Vercel builds `main` and updates production. `vercel.json` defines two **services** in one project: `web` (Next.js in `web/`; its build command `npm run build:site` builds the admin into `web/public/admin` and then the shop) and `api` (`api/index.ts`, after `prisma generate` for PostgreSQL). `/api/*` goes to `api`, everything else to `web`. Vercel Services is a beta feature: check the preview deployment of a pull request (shop, `/admin`, sign-in, an order on a test database) before merging changes here.
 4. Check `/api/health`, `/`, `/admin`, and the feature you changed.
 5. Vercel "Checks failed/pending" on **preview** deployments of feature branches is a known, harmless pattern here.
    Do not poll the live site with `curl` in a loop; Vercel's security checkpoint will start returning 403.
@@ -325,7 +354,7 @@ cash on delivery or KHQR, sign-in or sign-up with phone, email, Google or Facebo
 | File (`app/lib/`) | Job |
 | --- | --- |
 | `api.dart` | All server calls. Keeps the token in the phone's secure storage. `API_URL` sets the server. |
-| `models.dart` | Data classes and `groupProducts` (a copy of `src/shop/catalog.js`; change both together). |
+| `models.dart` | Data classes and `groupProducts` (a copy of `web/lib/catalog.js`; change both together). |
 | `state.dart` | Shared state: catalog, signed-in customer, bag. |
 | `chat_screen.dart` | The chat with the shop's helper (`POST /api/shop/chat`, same as the website bubble). A floating button on Home, Shop and Account opens it (`main.dart`; not on Bag, so it never covers Place order). Its hand-off form posts to `/api/shop/messages` with subject "App chat". |
 | `share_widgets.dart` | The Share button on a product (copy link or the phone's share sheet). |
@@ -363,10 +392,10 @@ stores is made with `flutter build ipa` or `flutter build appbundle`.
 
 ### Install the shop on a phone (free, no stores)
 
-The shop is installable from the browser: `public/manifest.webmanifest` (name, `start_url` `/shop`, `standalone`, colors),
-icons in `public/icons/` (made from `app/assets/brand/icon.png`, 192, 512 and the 180 px iPhone icon) and the tags in
-`shop.html`. The admin page has none. Vite copies `public/` to the site root, and Vercel serves real files before its
-rewrites. `src/shop/install.js` decides what to show (`installAdvice`, tested), `useInstall.js` listens for the browser's
+The shop is installable from the browser: `web/public/manifest.webmanifest` (name, `start_url` `/shop`, `standalone`, colors),
+icons in `web/public/icons/` (made from `app/assets/brand/icon.png`, 192, 512 and the 180 px iPhone icon) and the tags in
+`web/app/layout.jsx`. The admin page has none. Next.js serves `web/public/` from the site root.
+`web/lib/install.js` decides what to show (`installAdvice`, tested), `useInstall.js` listens for the browser's
 `beforeinstallprompt`, and `InstallTip.jsx` shows the steps on the Help page and a link in the footer. There is no service
 worker, so the shop is not available offline. If the icon changes, make the three sizes again with `sips -z`.
 
