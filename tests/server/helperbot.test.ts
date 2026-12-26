@@ -615,6 +615,10 @@ test("chat and bot: best sellers and new products come from the shop list, in th
   assert.match((await chat("តើផលិតផលណាលក់ដាច់បំផុត?")).body.reply, /^ផលិតផលលក់ដាច់បំផុត/);
   assert.match((await chat("Can you recommend something?")).body.reply, /^Our best sellers/);
   assert.match((await chat("Any new products?")).body.reply, /^Our newest products: 1\. Oat Soap/);
+  assert.match((await chat("gift ideas")).body.reply, /^Our best sellers/);
+  const cheap = (await chat("which items are cheaper now")).body.reply;
+  assert.match(cheap, /^Our lowest prices: 1\. Rose Tea \(\$4\.50\)/);
+  assert.doesNotMatch(cheap, /Test Item/);
   assert.doesNotMatch(
     (await chat("Is the best seller refund possible?")).body.reply ?? "",
     /best sellers:/,
