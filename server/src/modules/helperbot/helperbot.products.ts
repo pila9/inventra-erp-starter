@@ -89,10 +89,13 @@ export async function namedProducts(reply: string): Promise<NamedProduct[]> {
 }
 
 const askedBest =
-  /\b(best[ -]?sell\w*|top[ -]?(selling|sellers?|products?|items?)|popular|hot (items?|products?)|most (popular|ordered|bought)|recommend\w*|suggest\w*)\b|លក់ដាច់|ពេញនិយម|ណែនាំ|ផលិតផលល្អ/i;
+  /\b(best[ -]?sell\w*|top[ -]?(selling|sellers?|products?|items?)|popular|hot (items?|products?)|most (popular|ordered|bought)|best (products?|items?)|gifts?|presents?|recommend\w*|suggest\w*)\b|លក់ដាច់|ពេញនិយម|ណែនាំ|ផលិតផលល្អ/i;
+const askedCheap = /\b(cheap\w*|lowest price|low price|affordable|budget|under \$?\d+)\b|ថោក/i;
 const askedNew = /\b(new (arrivals?|products?|items?|stuff)|latest (products?|items?)|just arrived)\b|(ផលិតផល|ទំនិញ)ថ្មី/i;
 // A problem, an order or a code keeps its own answer.
 const somethingElse = /\b(codes?|coupons?|vouchers?|refund|wrong|problem|order|delivery|pay\w*)\b|កូដ|ការបញ្ជាទិញ/i;
+// Any mention of products. Only used when nothing else could answer, so the customer sees products, not a form.
+const askedProducts = /\b(products?|items?|goods|stuff|selling|sell)\b|ផលិតផល|ទំនិញ|លក់/i;
 const khmerText = /[ក-៿]/;
 
 /**
@@ -100,9 +103,11 @@ const khmerText = /[ក-៿]/;
  * no AI: always in the customer's language, never a test item, never a sold out product. Null for other questions
  * or when there is nothing to show, so the usual answers take over. The products come back for the links.
  */
-export async function productAnswer(question: string) {
+export async function productAnswer(question: string, loose = false) {
   const wantsNew = askedNew.test(question);
-  if ((!wantsNew && !askedBest.test(question)) || somethingElse.test(question)) return null;
+  const wantsCheap = !wantsNew && askedCheap.test(question);
+  const asked = wantsNew || wantsCheap || askedBest.test(question) || (loose && askedProducts.test(question));
+  if (!asked || somethingElse.test(question)) return null;
   const inShop = (
     await prisma.product.findMany({
       where: { category: "Finished Good", shopCategory: { not: "" }, stock: { gt: 0 } },
@@ -111,7 +116,8 @@ export async function productAnswer(question: string) {
     })
   ).filter((product) => !isTestItem(product.name));
   let picks = inShop.slice(0, shown);
-  if (!wantsNew) {
+  if (wantsCheap) picks = [...inShop].sort((a, b) => a.unitPrice - b.unitPrice).slice(0, shown);
+  else if (!wantsNew) {
     const sold = await prisma.salesOrderItem.groupBy({
       by: ["productId"],
       where: { productId: { in: inShop.map((product) => product.id) }, order: { status: { not: "CANCELLED" } } },
@@ -132,9 +138,13 @@ export async function productAnswer(question: string) {
     ? khmer
       ? "ផលិតផលថ្មីរបស់យើង៖"
       : "Our newest products:"
-    : khmer
-      ? "ផលិតផលលក់ដាច់បំផុតរបស់យើង៖"
-      : "Our best sellers:";
+    : wantsCheap
+      ? khmer
+        ? "ផលិតផលតម្លៃសមរម្យបំផុតរបស់យើង៖"
+        : "Our lowest prices:"
+      : khmer
+        ? "ផលិតផលលក់ដាច់បំផុតរបស់យើង៖"
+        : "Our best sellers:";
   return {
     reply: `${intro} ${list}`,
     products: picks.map((product) => ({ id: product.id, name: product.name, price: product.unitPrice })),

@@ -12,6 +12,7 @@ import { shopApi } from "../lib/shopApi.js";
 const quickQuestions = [
   ["Delivery", "How long is delivery?"],
   ["Payment", "How can I pay?"],
+  ["Top products", "What are your top products?"],
   ["Promo code", "How do I use a promo code?"],
   ["Refund", "I want a refund"],
 ];
