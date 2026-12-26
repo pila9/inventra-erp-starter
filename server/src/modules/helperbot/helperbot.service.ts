@@ -137,9 +137,10 @@ export async function answerWebQuestion(question: string, history: ChatLine[], s
     return { reply: signedIn ? forSignedIn(text) : text, handoff: match.alertOwner, byAi: false };
   }
   const reply = await aiAnswer(question, answers, history, signedIn);
-  return reply
-    ? { reply, handoff: false, byAi: true, products: await namedProducts(reply) }
-    : { reply: null, handoff: true, byAi: false };
+  if (reply) return { reply, handoff: false, byAi: true, products: await namedProducts(reply) };
+  // A question about products that nothing could answer: show the best sellers rather than the contact form.
+  const fallback = await productAnswer(question, true);
+  return fallback ? { ...fallback, handoff: false, byAi: false } : { reply: null, handoff: true, byAi: false };
 }
 
 /** Cambodia's date, so the daily AI limit restarts at local midnight. */

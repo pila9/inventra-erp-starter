@@ -94,6 +94,8 @@ const askedCheap = /\b(cheap\w*|lowest price|low price|affordable|budget|under \
 const askedNew = /\b(new (arrivals?|products?|items?|stuff)|latest (products?|items?)|just arrived)\b|(ផលិតផល|ទំនិញ)ថ្មី/i;
 // A problem, an order or a code keeps its own answer.
 const somethingElse = /\b(codes?|coupons?|vouchers?|refund|wrong|problem|order|delivery|pay\w*)\b|កូដ|ការបញ្ជាទិញ/i;
+// Any mention of products. Only used when nothing else could answer, so the customer sees products, not a form.
+const askedProducts = /\b(products?|items?|goods|stuff|selling|sell)\b|ផលិតផល|ទំនិញ|លក់/i;
 const khmerText = /[ក-៿]/;
 
 /**
@@ -101,10 +103,11 @@ const khmerText = /[ក-៿]/;
  * no AI: always in the customer's language, never a test item, never a sold out product. Null for other questions
  * or when there is nothing to show, so the usual answers take over. The products come back for the links.
  */
-export async function productAnswer(question: string) {
+export async function productAnswer(question: string, loose = false) {
   const wantsNew = askedNew.test(question);
   const wantsCheap = !wantsNew && askedCheap.test(question);
-  if ((!wantsNew && !wantsCheap && !askedBest.test(question)) || somethingElse.test(question)) return null;
+  const asked = wantsNew || wantsCheap || askedBest.test(question) || (loose && askedProducts.test(question));
+  if (!asked || somethingElse.test(question)) return null;
   const inShop = (
     await prisma.product.findMany({
       where: { category: "Finished Good", shopCategory: { not: "" }, stock: { gt: 0 } },
