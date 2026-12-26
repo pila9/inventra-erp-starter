@@ -562,7 +562,7 @@ test("website chat: the AI is told the shop's products and best sellers, without
   aiReply = "Our top product is Rose Tea, $4.50.";
   aiCalls.length = 0;
   try {
-    const answer = (await chat("What is your top product?")).body;
+    const answer = (await chat("Do you have something for my mum?")).body;
     assert.equal(answer.reply, aiReply);
     assert.deepEqual(answer.products, [{ id: tea.id, name: "Rose Tea", price: 4.5 }]);
     // Telegram has no buttons of ours, so the customer gets web links.
@@ -580,6 +580,47 @@ test("website chat: the AI is told the shop's products and best sellers, without
     delete process.env.ADMIN_URL;
     delete process.env.AI_API_KEY;
   }
+});
+
+test("chat and bot: best sellers and new products come from the shop list, in the customer's language, without the AI", async () => {
+  const { prisma } = await import("../../server/src/lib/prisma.js");
+  const shop = { category: "Finished Good", shopCategory: "Skincare", unitPrice: 5, stock: 3 };
+  const loaf = await prisma.product.create({ data: { ...shop, name: "Test Item For Payments", sku: "TOP-1" } });
+  const cream = await prisma.product.create({ data: { ...shop, name: "Night Cream", sku: "TOP-2" } });
+  const soap = await prisma.product.create({ data: { ...shop, name: "Oat Soap", sku: "TOP-3" } });
+  await prisma.product.create({ data: { ...shop, name: "Sold Out Oil", sku: "TOP-4", stock: 0 } });
+  for (const [product, quantity] of [
+    [loaf, 9],
+    [cream, 4],
+    [soap, 2],
+  ] as const) {
+    await prisma.salesOrder.create({
+      data: {
+        customer: "Sokha",
+        totalAmount: 5,
+        items: {
+          create: { productId: product.id, productName: product.name, sku: product.sku, quantity, unitPrice: 5 },
+        },
+      },
+    });
+  }
+  aiCalls.length = 0;
+  const best = (await chat("What are your top products?")).body;
+  assert.match(best.reply, /^Our best sellers: 1\. Night Cream \(\$5\.00\) 2\. Oat Soap/);
+  assert.doesNotMatch(best.reply, /Test Item/, "a test item is never named");
+  assert.deepEqual(
+    best.products?.slice(0, 2).map((product: { name: string }) => product.name),
+    ["Night Cream", "Oat Soap"],
+  );
+  assert.match((await chat("តើផលិតផលណាលក់ដាច់បំផុត?")).body.reply, /^ផលិតផលលក់ដាច់បំផុត/);
+  assert.match((await chat("Can you recommend something?")).body.reply, /^Our best sellers/);
+  assert.match((await chat("Any new products?")).body.reply, /^Our newest products: 1\. Oat Soap/);
+  assert.doesNotMatch(
+    (await chat("Is the best seller refund possible?")).body.reply ?? "",
+    /best sellers:/,
+    "problems keep their answer",
+  );
+  assert.equal(aiCalls.length, 0);
 });
 
 test("chat and bot: asking about promotions gives the shop's offers with links, without the AI", async () => {

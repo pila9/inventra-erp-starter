@@ -4,7 +4,7 @@ import { askAi } from "../../lib/ai.js";
 import { prisma } from "../../lib/prisma.js";
 import { telegramCall } from "../../lib/telegram.js";
 import { offerAnswer } from "./helperbot.offers.js";
-import { namedProducts, productFacts } from "./helperbot.products.js";
+import { namedProducts, productAnswer, productFacts } from "./helperbot.products.js";
 
 type TelegramMessage = {
   message_id: number;
@@ -128,6 +128,8 @@ export function forSignedIn(text: string) {
 export async function answerWebQuestion(question: string, history: ChatLine[], signedIn = false) {
   const offer = await offerAnswer(question);
   if (offer) return { ...offer, handoff: false, byAi: false };
+  const picks = await productAnswer(question);
+  if (picks) return { ...picks, handoff: false, byAi: false };
   const answers = await prisma.botAnswer.findMany({ where: { active: true }, orderBy: { id: "asc" } });
   const match = findAnswer(question, answers);
   if (match) {
@@ -290,6 +292,11 @@ export async function handleUpdate(update: TelegramUpdate) {
   const offers = await offerText(text);
   if (offers) {
     await send(message.chat.id, offers);
+    return;
+  }
+  const picks = await productAnswer(text);
+  if (picks) {
+    await send(message.chat.id, await withProductLinks(picks.reply));
     return;
   }
   const found = findAnswer(text, answers);
