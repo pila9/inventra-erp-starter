@@ -9,7 +9,7 @@
     "api": {
       "root": ".",
       "entrypoint": "api/index.ts",
-      "installCommand": "node scripts/vercel-install.mjs",
+      "installCommand": "node ../scripts/vercel-install.mjs",
       "buildCommand": "prisma generate --schema=prisma/schema.postgresql.prisma",
       "functions": {
         "api/index.ts": {
