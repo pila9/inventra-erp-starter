@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { installAdvice } from "../../src/shop/install.js";
+import { installAdvice } from "../../web/lib/install.js";
 
 const iPhone =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1";
@@ -23,7 +23,7 @@ test("each kind of visitor gets the right advice", () => {
 });
 
 test("the manifest and its icons are what a phone needs to install the shop", () => {
-  const manifest = JSON.parse(readFileSync("public/manifest.webmanifest", "utf8"));
+  const manifest = JSON.parse(readFileSync("web/public/manifest.webmanifest", "utf8"));
   assert.equal(manifest.display, "standalone");
   assert.equal(manifest.start_url, "/shop");
   assert.ok(manifest.name && manifest.short_name);
@@ -31,17 +31,17 @@ test("the manifest and its icons are what a phone needs to install the shop", ()
   assert.ok(manifest.icons.some((icon) => icon.sizes === "192x192"));
   assert.ok(manifest.icons.some((icon) => icon.sizes === "512x512" && icon.purpose === "maskable"));
   for (const icon of manifest.icons) {
-    const picture = readFileSync(`public${icon.src}`);
+    const picture = readFileSync(`web/public${icon.src}`);
     assert.equal(picture.subarray(1, 4).toString(), "PNG", `${icon.src} is a PNG`);
     const [width, height] = [picture.readUInt32BE(16), picture.readUInt32BE(20)];
     assert.equal(`${width}x${height}`, icon.sizes, `${icon.src} really is ${icon.sizes}`);
   }
 });
 
-test("the shop page links the manifest and the iPhone icon, and the admin page does not", () => {
-  const shop = readFileSync("shop.html", "utf8");
-  assert.match(shop, /<link rel="manifest" href="\/manifest\.webmanifest"/);
-  assert.match(shop, /<link rel="apple-touch-icon" href="\/icons\/apple-touch-icon\.png"/);
-  assert.equal(readFileSync("public/icons/apple-touch-icon.png").readUInt32BE(16), 180);
+test("the shop layout links the manifest and the iPhone icon, and the admin page does not", () => {
+  const layout = readFileSync("web/app/layout.jsx", "utf8");
+  assert.match(layout, /manifest: "\/manifest\.webmanifest"/);
+  assert.match(layout, /apple: "\/icons\/apple-touch-icon\.png"/);
+  assert.equal(readFileSync("web/public/icons/apple-touch-icon.png").readUInt32BE(16), 180);
   assert.doesNotMatch(readFileSync("index.html", "utf8"), /manifest/);
 });

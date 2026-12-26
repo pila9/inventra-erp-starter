@@ -50,7 +50,7 @@ npm run db:seed
 npm run dev
 ```
 
-Open the Vite URL printed in the terminal (defaults to port 5178). The admin is at `/admin` and the customer shop at `/` or `/shop`. Vite proxies `/api` requests to the Node API configured by `API_PORT`. The sample products are added only when the database is empty. Change `VITE_PORT` or `API_PORT` in `.env` if either port is already in use.
+Open http://localhost:5178 (`VITE_PORT`). The customer shop (Next.js, in `web/`) is at `/shop` and the admin at `/admin`; both forward `/api` requests to the Node API configured by `API_PORT`. The sample products are added only when the database is empty. Change `VITE_PORT` or `API_PORT` in `.env` if either port is already in use.
 
 ## REST API
 
@@ -112,7 +112,7 @@ The local SQLite file is intended for development and is not suitable for server
 
 To list a product, edit it under **Inventory**: keep the category "Finished Good", choose a **Shop section**, and add a size, description and photo. Give each size its own product with the same name and its own SKU; the shop shows them as one item.
 
-The shop code is in `src/shop/`. Its API (`server/src/modules/shop/`) needs no sign-in, so it must only return what any visitor may see.
+The shop code is in `web/`. Its API (`server/src/modules/shop/`) needs no sign-in, so it must only return what any visitor may see.
 
 ## Deploy to Vercel
 
@@ -127,14 +127,15 @@ The API and UI share the deployed origin, so no separate API URL or CORS configu
 
 ## Available commands
 
-- `npm run dev` — start the Vite frontend and Node API
-- `npm run build` — type-check the API and build the frontend
+- `npm run dev` — start the shop (Next.js), the admin (Vite) and the Node API
+- `npm run build` — type-check the API and build the admin app (into `web/public/admin`)
+- `npm run build:web` — build the customer shop (Next.js)
 - `npm run start:api` — start the compiled Node API after building
 - `npm run check` — type-check the TypeScript API and tests
 - `npm run lint` — run ESLint
 - `npm run format` — format code with Prettier
 - `npm test` — run the tests against a temporary SQLite database
-- `npm run verify` — lint, format check, tests, and build (same as CI)
+- `npm run verify` — lint, format check, tests, and both builds (same as CI)
 - `npm run db:push` — synchronize the Prisma schema with the database
 - `npm run db:seed` — add starter inventory to an empty database
 - `npm run db:studio` — open Prisma Studio

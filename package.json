@@ -4,11 +4,12 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "scripts": {
-    "dev": "concurrently -k \"npm:dev:web\" \"npm:dev:api\"",
-    "dev:web": "vite --host 0.0.0.0",
+    "dev": "concurrently -k -n shop,admin,api \"npm:dev:web\" \"npm:dev:admin\" \"npm:dev:api\"",
+    "dev:web": "npm --prefix web run dev",
+    "dev:admin": "vite --host 0.0.0.0",
     "dev:api": "tsx watch server/src/index.ts",
     "build": "npm run check && tsc -p tsconfig.server-build.json && vite build",
     "start:api": "node dist-server/index.js",
@@ -19,12 +20,15 @@
     "db:seed": "tsx server/src/seed.ts",
     "db:studio": "prisma studio",
     "telegram:setup": "tsx server/src/telegramSetup.ts",
-    "vercel-build": "prisma generate --schema=prisma/schema.postgresql.prisma && npm run build",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "prisma generate && tsx --test tests/**/*.test.*",
-    "verify": "npm run lint && npm run format:check && npm test && npm run build"
+    "verify": "npm run lint && npm run format:check && npm test && npm run build && npm run build:web",
+    "build:web": "npm --prefix web run build",
+    "start:web": "npm --prefix web run start",
+    "postinstall": "npm --prefix web install",
+    "build:site": "vite build && npm --prefix web run build"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",

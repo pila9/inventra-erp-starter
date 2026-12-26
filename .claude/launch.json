@@ -9,8 +9,20 @@
     },
     {
       "name": "phone",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": ["vite", "preview", "--host", "0.0.0.0", "--port", "5180", "--strictPort"],
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "API_PORT=3002",
+        "npm",
+        "--prefix",
+        "web",
+        "run",
+        "start",
+        "--",
+        "--hostname",
+        "0.0.0.0",
+        "--port",
+        "5180"
+      ],
       "port": 5180
     }
   ]

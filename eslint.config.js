@@ -8,7 +8,7 @@ import tseslint from "typescript-eslint";
 const unusedVars = ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }];
 
 export default tseslint.config(
-  { ignores: ["dist", "dist-server", "node_modules"] },
+  { ignores: ["dist", "dist-server", "node_modules", "web/.next", "web/node_modules", "web/public/admin"] },
   js.configs.recommended,
   {
     files: ["**/*.ts"],
@@ -17,7 +17,7 @@ export default tseslint.config(
     rules: { "@typescript-eslint/no-unused-vars": unusedVars },
   },
   {
-    files: ["src/**/*.{js,jsx}"],
+    files: ["src/**/*.{js,jsx}", "web/**/*.{js,jsx}"],
     languageOptions: { globals: globals.browser, parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: { react, "react-hooks": reactHooks },
     rules: {
@@ -27,6 +27,17 @@ export default tseslint.config(
       "no-unused-vars": unusedVars,
     },
   },
-  { files: ["*.js", "tests/**/*.js"], languageOptions: { globals: globals.node } },
+  {
+    files: [
+      "*.js",
+      "tests/**/*.js",
+      "web/*.js",
+      "web/scripts/*.mjs",
+      "scripts/*.mjs",
+      "web/lib/serverApi.js",
+      "web/app/*.js",
+    ],
+    languageOptions: { globals: globals.node },
+  },
   prettier,
 );
