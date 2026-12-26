@@ -509,7 +509,6 @@ class _OrderCard extends StatelessWidget {
               _alert(
                 'We got your refund request',
                 '${order.refundRequest}\nWe will check it and contact you.',
-                chat: true,
               ),
             if (order.refundReply.isNotEmpty && order.refund == null)
               _alert(

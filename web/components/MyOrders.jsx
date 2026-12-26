@@ -65,7 +65,6 @@ function OrderCard({ order, khqr, banks, business, onChanged }) {
           <b>We got your refund request</b>
           <p>{order.refundRequest}</p>
           <p>We will check it and contact you.</p>
-          <ChatLinks business={business} />
         </div>
       )}
       {order.refundReply && !order.refund && (
