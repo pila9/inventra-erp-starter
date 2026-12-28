@@ -17,6 +17,7 @@ class ShopScreen extends StatefulWidget {
 class _ShopScreenState extends State<ShopScreen> {
   late String _section = widget.initialSection;
   String _query = '';
+  String _sort = 'new';
 
   @override
   Widget build(BuildContext context) {
@@ -32,10 +33,20 @@ class _ShopScreenState extends State<ShopScreen> {
         catalog.items
             .where((i) => _section.isEmpty || i.section == _section)
             .where(
-              (i) => needle.isEmpty || i.name.toLowerCase().contains(needle),
+              (i) =>
+                  needle.isEmpty ||
+                  '${i.name} ${i.section} ${i.description}'
+                      .toLowerCase()
+                      .contains(needle),
             )
             .toList()
-          ..sort((a, b) => b.id.compareTo(a.id));
+          ..sort(
+            (a, b) => switch (_sort) {
+              'low' => a.price.compareTo(b.price),
+              'high' => b.price.compareTo(a.price),
+              _ => b.newest.compareTo(a.newest),
+            },
+          );
     return Column(
       children: [
         Padding(
@@ -65,6 +76,31 @@ class _ShopScreenState extends State<ShopScreen> {
                     onSelected: (_) => setState(() => _section = section),
                   ),
                 ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          child: Row(
+            children: [
+              Text('${items.length} ${items.length == 1 ? 'item' : 'items'}'),
+              const Spacer(),
+              DropdownButton<String>(
+                value: _sort,
+                underline: const SizedBox(),
+                items: const [
+                  DropdownMenuItem(value: 'new', child: Text('Newest')),
+                  DropdownMenuItem(
+                    value: 'low',
+                    child: Text('Price: low to high'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'high',
+                    child: Text('Price: high to low'),
+                  ),
+                ],
+                onChanged: (value) => setState(() => _sort = value!),
+              ),
             ],
           ),
         ),

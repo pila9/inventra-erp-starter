@@ -11,6 +11,7 @@ class Variant {
     required this.description,
     required this.available,
     this.imageUrl,
+    this.sku = '',
   });
 
   final int id;
@@ -22,6 +23,7 @@ class Variant {
   final String description;
   final bool available;
   final String? imageUrl;
+  final String sku;
 
   factory Variant.fromJson(Map<String, dynamic> json) => Variant(
     id: json['id'] as int,
@@ -33,6 +35,7 @@ class Variant {
     description: (json['description'] ?? '') as String,
     available: json['available'] as bool? ?? false,
     imageUrl: json['imageUrl'] as String?,
+    sku: (json['sku'] ?? '') as String,
   );
 }
 
@@ -45,6 +48,7 @@ class ShopItem {
   Variant get first =>
       variants.firstWhere((v) => v.available, orElse: () => variants.first);
   int get id => variants.map((v) => v.id).reduce((a, b) => a < b ? a : b);
+  int get newest => variants.map((v) => v.id).reduce((a, b) => a > b ? a : b);
   String get name => first.name;
   String get section => first.section;
   double get price =>
@@ -102,10 +106,35 @@ class BankAccount {
   );
 }
 
+/// A promotion picture on the home page, linking to a section.
+class Slide {
+  Slide({
+    required this.imageUrl,
+    this.label = '',
+    this.title = '',
+    this.text = '',
+    this.section = '',
+  });
+
+  final String imageUrl;
+  final String label;
+  final String title;
+  final String text;
+  final String section;
+
+  factory Slide.fromJson(Map<String, dynamic> json) => Slide(
+    imageUrl: (json['imageUrl'] ?? '') as String,
+    label: (json['label'] ?? '') as String,
+    title: (json['title'] ?? '') as String,
+    text: (json['text'] ?? '') as String,
+    section: (json['section'] ?? '') as String,
+  );
+}
+
 class Catalog {
   Catalog({
     required this.items,
-    required this.slideUrls,
+    required this.slides,
     required this.businessName,
     required this.phone,
     required this.email,
@@ -119,10 +148,14 @@ class Catalog {
     this.chat = const {},
     this.google = false,
     this.facebook = false,
+    this.maintenance,
   });
 
   final List<ShopItem> items;
-  final List<String> slideUrls;
+  final List<Slide> slides;
+
+  /// The message to show while the shop is closed for maintenance, else null.
+  final String? maintenance;
   final String businessName;
   final String phone;
   final String email;
@@ -148,7 +181,11 @@ class Catalog {
         seen.add(item.section);
       }
     }
-    return seen;
+    // The same order as the website's menu (`shopSections`); anything new goes last.
+    const order = ['Dresses', 'Clothing', 'Shoes', 'Skincare', 'Accessories'];
+    int rank(String name) =>
+        order.contains(name) ? order.indexOf(name) : order.length;
+    return seen..sort((a, b) => rank(a).compareTo(rank(b)));
   }
 
   List<String> get paymentMethods => [
@@ -175,9 +212,10 @@ class Catalog {
             .map((p) => Variant.fromJson(p as Map<String, dynamic>))
             .toList(),
       ),
-      slideUrls: ((json['slides'] ?? []) as List)
-          .map((s) => ((s as Map<String, dynamic>)['imageUrl'] ?? '') as String)
-          .where((u) => u.isNotEmpty)
+      maintenance: json['maintenance'] as String?,
+      slides: ((json['slides'] ?? []) as List)
+          .map((s) => Slide.fromJson(s as Map<String, dynamic>))
+          .where((s) => s.imageUrl.isNotEmpty)
           .toList(),
       businessName: (business['name'] ?? 'Shop') as String,
       phone: (business['phone'] ?? '') as String,

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
 import 'models.dart';
@@ -157,5 +158,30 @@ class Retry extends StatelessWidget {
         ],
       ),
     ),
+  );
+}
+
+/// The website's privacy and data deletion pages, which the app stores ask for.
+class PolicyLinks extends StatelessWidget {
+  const PolicyLinks({super.key});
+
+  Future<void> _open(String path) => launchUrl(
+    Uri.parse(absoluteUrl(path)),
+    mode: LaunchMode.externalApplication,
+  );
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.center,
+    children: [
+      TextButton(
+        onPressed: () => _open('/shop/privacy'),
+        child: const Text('Privacy policy'),
+      ),
+      TextButton(
+        onPressed: () => _open('/shop/delete-data'),
+        child: const Text('Delete my data'),
+      ),
+    ],
   );
 }

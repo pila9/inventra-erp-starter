@@ -5,6 +5,7 @@ import 'api.dart';
 import 'bag_screen.dart';
 import 'chat_screen.dart';
 import 'home_screen.dart';
+import 'maintenance_screen.dart';
 import 'shop_screen.dart';
 import 'state.dart';
 import 'theme.dart';
@@ -38,15 +39,20 @@ class _RootScreenState extends State<RootScreen> {
   int _tab = 0;
   String _section = '';
 
+  // Re-read the shop on return, so closing or reopening it is noticed.
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
     widget.state.addListener(_changeTab);
     widget.state.start();
+    _lifecycle = AppLifecycleListener(onResume: widget.state.loadCatalog);
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     widget.state.removeListener(_changeTab);
     super.dispose();
   }
@@ -75,6 +81,9 @@ class _RootScreenState extends State<RootScreen> {
               child: CircularProgressIndicator(color: AppColors.rose),
             ),
           );
+        }
+        if (state.catalog?.maintenance != null) {
+          return MaintenanceScreen(state: state);
         }
         final pages = [
           HomeScreen(state: state, onOpenShop: _openShop),
