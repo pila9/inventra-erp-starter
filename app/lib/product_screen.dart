@@ -42,6 +42,10 @@ class _ProductScreenState extends State<ProductScreen> {
   Widget build(BuildContext context) {
     final item = widget.item;
     final chosen = _chosen;
+    final related = (widget.state.catalog?.items ?? <ShopItem>[])
+        .where((other) => other.section == item.section && other.id != item.id)
+        .take(4)
+        .toList();
     return Scaffold(
       appBar: AppBar(
         title: Text(item.name, overflow: TextOverflow.ellipsis),
@@ -168,9 +172,35 @@ class _ProductScreenState extends State<ProductScreen> {
                       ),
                     ],
                   ),
+                if ((chosen?.sku ?? '').isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    'Product code: ${chosen!.sku}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
               ],
             ),
           ),
+          if (related.isNotEmpty) ...[
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Text(
+                'You may also like',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+            ),
+            ProductGrid(
+              items: related,
+              shrinkWrap: true,
+              onOpen: (other) => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      ProductScreen(state: widget.state, item: other),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

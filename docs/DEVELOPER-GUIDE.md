@@ -348,7 +348,8 @@ script that uses `hashPassword` from `lib/password.ts`, then delete that user's 
 ## 15. Customer phone app (`app/`)
 
 A Flutter app (iPhone and Android) that talks to the same `/api/shop` API as the website. Staff keep one product list
-and one set of orders. It shows the home slides, sections, product pages (color and size), the bag, checkout with
+and one set of orders. In maintenance mode it shows the same "back soon" message as the website
+(`maintenance_screen.dart`). It shows the home slides, sections, product pages (color and size), the bag, checkout with
 cash on delivery or KHQR, sign-in or sign-up with phone, email, Google or Facebook, profile, and order history.
 
 | File (`app/lib/`) | Job |
