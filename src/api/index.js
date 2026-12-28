@@ -19,6 +19,7 @@ export const productsApi = {
   create: (input) => post("/products", input),
   photoFromLink: (url) => post("/products/photo-from-link", { url }),
   importRows: (rows) => post("/products/import", { rows }),
+  aiDraft: (data) => post("/products/ai-draft", { data }),
   update: (id, input) => patch(`/products/${id}`, input),
   receive: (id, quantity) => post(`/products/${id}/receipts`, { quantity }),
   recordSale: (id, quantity) => post(`/products/${id}/sales`, { quantity }),

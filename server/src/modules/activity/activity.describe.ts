@@ -19,6 +19,8 @@ export function describeChange(method: string, path: string, body: Body, names: 
 
   // Inventory
   if (is("POST", /^\/products\/photo-from-link$/)) return null;
+  // Only suggests details; adding the product is logged.
+  if (is("POST", /^\/products\/ai-draft$/)) return null;
   if (is("POST", /^\/products\/import$/)) {
     const rows = Array.isArray(body.rows) ? body.rows.length : 0;
     return { action: "ADD", area: "Inventory", summary: `Imported ${rows} products from Excel` };

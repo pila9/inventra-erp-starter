@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { config } from "../../config.js";
 import { askAi } from "../../lib/ai.js";
+import { takeAiTurn } from "../../lib/aiUsage.js";
 import { prisma } from "../../lib/prisma.js";
 import { telegramCall } from "../../lib/telegram.js";
 import { offerAnswer } from "./helperbot.offers.js";
@@ -151,9 +152,6 @@ async function unknownAnswer() {
   return `I am sorry, I do not have the answer to that yet. I can help with products, delivery, payment and orders. You can also message us on Telegram${call}.`;
 }
 
-/** Cambodia's date, so the daily AI limit restarts at local midnight. */
-const todayInCambodia = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
-
 async function aiRules(answers: Answer[], signedIn: boolean, web: boolean) {
   const settings = await prisma.appSettings.findUnique({ where: { id: 1 } });
   const facts = await Promise.all(
@@ -204,14 +202,7 @@ export async function aiAnswer(
   signedIn = false,
   web = false,
 ) {
-  const ai = config.ai;
-  if (!ai) return null;
-  const used = await prisma.aiUsage.upsert({
-    where: { day: todayInCambodia() },
-    create: { day: todayInCambodia(), count: 1 },
-    update: { count: { increment: 1 } },
-  });
-  if (used.count > ai.dailyLimit) return null;
+  if (!(await takeAiTurn())) return null;
   const earlier = history.length
     ? `Earlier in this chat:\n${history.map((line) => `${line.from === "customer" ? "Customer" : "Helper"}: ${line.text}`).join("\n")}\n\nNew question from the customer:\n`
     : "";

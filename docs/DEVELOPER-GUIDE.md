@@ -121,7 +121,7 @@ tests/server, tests/web API tests and pure-function tests
 | --- | --- |
 | `auth` | Staff login, logout, first-admin setup, change own password |
 | `users` | Team accounts, roles, permissions (admin only). `users.demo.ts` protects demo accounts |
-| `products` | Inventory CRUD, stock sales/receipts, photos, **Excel import**, **photo-from-link** |
+| `products` | Inventory CRUD, stock sales/receipts, photos, **Excel import**, **photo-from-link**, **ai-draft** ("Add by photo": the AI suggests name, section, color, description and a written price from a photo; saves nothing; needs `AI_API_KEY` and shares `AI_DAILY_LIMIT`) |
 | `slides` | Shop home-page slides |
 | `orders` | Sales orders, payment state, refunds, PayWay check |
 | `customers` | Saved customer records used by orders |

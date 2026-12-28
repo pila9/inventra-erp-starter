@@ -2,12 +2,14 @@ import { config } from "../config.js";
 
 /**
  * Asks the configured AI one question and returns its text, or null when it failed. Never throws, and logs only the
- * kind of failure, because the request carries the key and the customer's words.
+ * kind of failure, because the request carries the key and the customer's words. `image` is an optional photo as a
+ * data URL.
  */
-export async function askAi(system: string, question: string): Promise<string | null> {
+export async function askAi(system: string, question: string, image?: string): Promise<string | null> {
   const ai = config.ai;
   if (!ai) return null;
   try {
+    const [, mimeType, data] = /^data:([^;]+);base64,(.+)$/.exec(image ?? "") ?? [];
     const gemini = ai.provider === "gemini";
     const response = await fetch(
       gemini
@@ -23,20 +25,31 @@ export async function askAi(system: string, question: string): Promise<string | 
           gemini
             ? {
                 systemInstruction: { parts: [{ text: system }] },
-                contents: [{ role: "user", parts: [{ text: question }] }],
+                contents: [
+                  { role: "user", parts: [{ text: question }, ...(data ? [{ inlineData: { mimeType, data } }] : [])] },
+                ],
                 generationConfig: { maxOutputTokens: 800, temperature: 0.2 },
               }
             : {
                 model: ai.model,
                 messages: [
                   { role: "system", content: system },
-                  { role: "user", content: question },
+                  {
+                    role: "user",
+                    content: image
+                      ? [
+                          { type: "text", text: question },
+                          { type: "image_url", image_url: { url: image } },
+                        ]
+                      : question,
+                  },
                 ],
                 max_tokens: 500,
                 temperature: 0.2,
               },
         ),
-        signal: AbortSignal.timeout(15_000),
+        // A photo takes longer to read than a short question.
+        signal: AbortSignal.timeout(image ? 25_000 : 15_000),
       },
     );
     if (!response.ok) {

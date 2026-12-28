@@ -7,6 +7,7 @@ import { ChangePasswordModal } from "./features/auth/ChangePasswordModal.jsx";
 import { DashboardPage } from "./features/dashboard/DashboardPage.jsx";
 import { fetchDashboard } from "./features/dashboard/fetchDashboard.js";
 import { InventoryPage } from "./features/inventory/InventoryPage.jsx";
+import { PhotoProductsPage } from "./features/inventory/PhotoProductsPage.jsx";
 import { useInventory } from "./features/inventory/useInventory.js";
 import { OrdersPage } from "./features/orders/OrdersPage.jsx";
 import { useSalesOrders } from "./features/orders/useSalesOrders.js";
@@ -81,6 +82,7 @@ export function Workspace({ user, onUserSaved, onLogout }) {
   const loaders = {
     Dashboard: dashboard.load,
     Inventory: inventory.load,
+    "Add by photo": inventory.load,
     Production: production.load,
     Order: salesOrders.load,
     Promotions: promos.load,
@@ -128,6 +130,12 @@ export function Workspace({ user, onUserSaved, onLogout }) {
     Dashboard: () => <DashboardPage dashboard={dashboard} onNavigate={navigate} />,
     Inventory: () => (
       <InventoryPage
+        inventory={inventory}
+        defaultThreshold={settings.data?.defaultLowStockThreshold ?? defaultAppSettings.defaultLowStockThreshold}
+      />
+    ),
+    "Add by photo": () => (
+      <PhotoProductsPage
         inventory={inventory}
         defaultThreshold={settings.data?.defaultLowStockThreshold ?? defaultAppSettings.defaultLowStockThreshold}
       />

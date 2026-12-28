@@ -76,6 +76,9 @@ The list of every product (stock, incoming, price, alert level).
 - **Photos**: click a thumbnail in the list to see it big. In the form, click the preview to enlarge it.
 - **Record sale / Receive stock**: manual stock changes (for walk-in sales and deliveries).
 - **Import Excel**: add many products at once. See 2.3.1.
+- **Add by photo** (its own screen in the menu): upload product photos with a price. The AI suggests the name, section,
+  color and description; staff check them, type sizes and stock (for example `S 3, M 5`) and press **Add to shop**.
+  Nothing is added before that. It needs the AI key, and each photo counts toward the daily AI limit.
 - **Export CSV**: download the current list.
 - **Shop slides**: the pictures that slide across the shop's home page.
 
