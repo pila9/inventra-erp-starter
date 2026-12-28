@@ -17,7 +17,7 @@ const _quickQuestions = {
 };
 
 const _greeting =
-    'Hello! Ask me about delivery, payment, promo codes or your order. '
+    'Hello, welcome! How can we help you today? '
     'Please do not type payment details here.';
 const _noAnswer =
     'I am not sure about that one. Please leave your details and our team will reply.';
@@ -224,7 +224,7 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget build(BuildContext context) {
     final chat = widget.state.catalog?.chat ?? const <String, String>{};
     return Scaffold(
-      appBar: AppBar(title: const Text('Chat with us')),
+      appBar: AppBar(title: const Text('Customer service')),
       body: Column(
         children: [
           Expanded(

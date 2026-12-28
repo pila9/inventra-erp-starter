@@ -98,6 +98,15 @@ const somethingElse = /\b(codes?|coupons?|vouchers?|refund|wrong|problem|order|d
 const askedProducts = /\b(products?|items?|goods|stuff|selling|sell)\b|ផលិតផល|ទំនិញ|លក់/i;
 const khmerText = /[ក-៿]/;
 
+// A type of product the question names, and the shop categories it means.
+const categoryWords: [RegExp, string[]][] = [
+  [/\b(clothes|clothing|outfits?)\b|សម្លៀកបំពាក់|ខោអាវ/i, ["Clothing", "Dresses"]],
+  [/\b(dress(es)?|gowns?)\b|រ៉ូប/i, ["Dresses"]],
+  [/\b(shoes?|heels|sandals?|sneakers?)\b|ស្បែកជើង/i, ["Shoes"]],
+  [/\b(skin ?care|cosmetics?)\b|ថែរក្សាស្បែក|ថែស្បែក/i, ["Skincare"]],
+  [/\b(accessor\w*|bags?|jewell?ery)\b|កាបូប|គ្រឿងអលង្ការ/i, ["Accessories"]],
+];
+
 /**
  * The answer to "what are your best sellers / what do you recommend / what is new?", from the shop's own list, with
  * no AI: always in the customer's language, never a test item, never a sold out product. Null for other questions
@@ -108,26 +117,42 @@ export async function productAnswer(question: string, loose = false) {
   const wantsCheap = !wantsNew && askedCheap.test(question);
   const asked = wantsNew || wantsCheap || askedBest.test(question) || (loose && askedProducts.test(question));
   if (!asked || somethingElse.test(question)) return null;
+  const categories = categoryWords.flatMap(([words, names]) => (words.test(question) ? names : []));
   const inShop = (
     await prisma.product.findMany({
-      where: { category: "Finished Good", shopCategory: { not: "" }, stock: { gt: 0 } },
+      where: {
+        category: "Finished Good",
+        shopCategory: categories.length ? { in: categories } : { not: "" },
+        stock: { gt: 0 },
+      },
       select: { id: true, name: true, unitPrice: true },
       orderBy: { id: "desc" },
     })
   ).filter((product) => !isTestItem(product.name));
-  let picks = inShop.slice(0, shown);
-  if (wantsCheap) picks = [...inShop].sort((a, b) => a.unitPrice - b.unitPrice).slice(0, shown);
+  // Sizes and colors are separate products with one name: name each only once.
+  const oneEach = (products: typeof inShop) => [
+    ...new Map(products.map((product) => [product.name, product])).values(),
+  ];
+  let picks = oneEach(inShop).slice(0, shown);
+  if (wantsCheap) picks = oneEach([...inShop].sort((a, b) => a.unitPrice - b.unitPrice)).slice(0, shown);
   else if (!wantsNew) {
     const sold = await prisma.salesOrderItem.groupBy({
       by: ["productId"],
       where: { productId: { in: inShop.map((product) => product.id) }, order: { status: { not: "CANCELLED" } } },
       _sum: { quantity: true },
-      orderBy: { _sum: { quantity: "desc" } },
-      take: shown,
     });
     const byId = new Map(inShop.map((product) => [product.id, product]));
-    const top = sold.flatMap((row) => byId.get(row.productId) ?? []);
-    if (top.length) picks = top;
+    const byName = new Map<string, { product: (typeof inShop)[number]; quantity: number }>();
+    for (const row of sold) {
+      const product = byId.get(row.productId);
+      if (!product) continue;
+      const total = (byName.get(product.name)?.quantity ?? 0) + (row._sum.quantity ?? 0);
+      byName.set(product.name, { product, quantity: total });
+    }
+    const top = [...byName.values()]
+      .sort((a, b) => b.quantity - a.quantity || b.product.id - a.product.id)
+      .slice(0, shown);
+    if (top.length) picks = top.map((row) => row.product);
   }
   if (!picks.length) return null;
   const list = picks

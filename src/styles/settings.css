@@ -15,3 +15,5 @@
 .settings-actions .primary-button { height: 39px; }
 .khqr-card { margin-top: 16px; }
 .khqr-preview { width: 180px; max-width: 100%; border: 1px solid #dfe3e8; border-radius: 8px; }
+.settings-form .maintenance-switch { display: flex; align-items: center; gap: 8px; }
+.settings-form .maintenance-switch input { width: 16px; height: 16px; }

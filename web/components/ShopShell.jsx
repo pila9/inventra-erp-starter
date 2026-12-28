@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChatBubble } from "./ChatBubble.jsx";
+import { Maintenance } from "./Maintenance.jsx";
 import { useShop } from "./ShopProvider.jsx";
 import { ShopFooter } from "./ShopFooter.jsx";
 import { ShopHeader } from "./ShopHeader.jsx";
@@ -13,7 +14,7 @@ export function ShopShell({ children }) {
   const router = useRouter();
   const pathname = usePathname();
   const query = useSearchParams();
-  const { business, khqr, customer, count } = useShop();
+  const { business, maintenance, khqr, customer, count } = useShop();
   const page = idFromPath(pathname, query.toString());
   const searched = page.startsWith("search/") ? page.slice("search/".length) : "";
 
@@ -27,6 +28,11 @@ export function ShopShell({ children }) {
     const search = keep.toString();
     router.replace(search ? `${path}?${search}` : path);
   }, [router]);
+
+  // The privacy and data deletion pages stay open: app stores and sign-in providers must be able to read them.
+  if (maintenance && page !== "privacy" && page !== "delete-data") {
+    return <Maintenance business={business} message={maintenance} />;
+  }
 
   return (
     <>

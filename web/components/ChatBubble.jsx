@@ -98,8 +98,8 @@ export function ChatBubble({ business }) {
     <section className="chat-panel" role="dialog" aria-label="Chat with us">
       <header className="chat-panel-head">
         <div>
-          <strong>Chat with us</strong>
-          <span>Quick answers. A person follows up if needed.</span>
+          <strong>Customer service</strong>
+          <span>We are happy to help you.</span>
         </div>
         <button type="button" onClick={() => setOpen(false)} aria-label="Close chat">
           <X size={20} aria-hidden="true" />
@@ -112,7 +112,7 @@ export function ChatBubble({ business }) {
       )}
       <div className="chat-messages" role="log" aria-live="polite">
         <p className="chat-line helper">
-          Hello! Ask me about delivery, payment, promo codes or your order. Please do not type payment details here.
+          Hello, welcome! How can we help you today? Please do not type payment details here.
         </p>
         {!lines.length && (
           <div className="chat-quick">

@@ -10,6 +10,8 @@ export const defaultAppSettings = {
   whatsapp: "",
   facebook: "",
   defaultLowStockThreshold: 5,
+  maintenanceMode: false,
+  maintenanceMessage: "",
 };
 
 export function useSettings(notify) {

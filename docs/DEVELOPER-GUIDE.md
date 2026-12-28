@@ -214,7 +214,7 @@ console settings do not change: the redirect address is still the server's own `
 | `ProductionOrder`, `ProductionMaterial` | Bill of materials per order |
 | `UserAccount`, `UserModulePermission`, `AuthSession` | Staff |
 | `SupportTicket`, `SupportReply` | Support |
-| `AppSettings` | Single row (`id = 1`): business details, default threshold, setup flag |
+| `AppSettings` | Single row (`id = 1`): business details, default threshold, setup flag, maintenance mode and its message (`shop.maintenance.ts`) |
 | `PaymentQr`, `BankAccount`, `ShopSlide` | Shop payment details and slides |
 | `ActivityLog` | Audit log. No foreign keys, so lines survive deleted users |
 
@@ -426,14 +426,15 @@ A second bot, for customers (the first one only sends alerts to the owner). Code
 - AI fallback (`server/src/lib/ai.ts`, `aiAnswer` in the service): only when no keyword matches and `AI_API_KEY` is set.
   `AI_PROVIDER` is `gemini` (default, `AI_MODEL` default `gemini-3.5-flash-lite`; Google retires models, so a 404 in the logs usually means set a current `AI_MODEL`) or `openai` (any OpenAI-compatible company
   with `AI_BASE_URL`). `AI_DAILY_LIMIT` (default 200) is counted in table `AiUsage` per Cambodia day. The prompt is the
-  shop's own active answers plus Settings contact details, with rules (no promises, reply `HANDOFF` when unsure). A
-  `HANDOFF`, a failure or the limit all fall back to the normal hand-off to the owner. Keys go in Vercel env only, read in
+  shop's own active answers plus Settings contact details, with rules (no promises, reply `HANDOFF` when unsure). The
+  website and app chat instead answer any question, and reply `HANDOFF` only for problems. A `HANDOFF`, a failure or
+  the limit all tell the owner. Keys go in Vercel env only, read in
   `config.ts`. New table `AiUsage`: run `prisma/neon-ai-update.sql` on Neon before merging.
 - Website chat: `POST /api/shop/chat` (public, in `shop.chat.routes.ts`) takes `{ message, history }` (message up to
   500 letters, last 6 history lines) and returns `{ reply, handoff }`. `answerWebQuestion` in the helper bot service tries
-  keywords, then the AI (so it shares `AI_DAILY_LIMIT`). `reply: null` means nothing could answer. Limited to 30 per 15
-  minutes per IP. The UI is `src/shop/ChatBubble.jsx`; its hand-off form posts to `/api/shop/messages` (a ticket and a
-  Telegram alert). No database change.
+  keywords, then the AI (so it shares `AI_DAILY_LIMIT`). `reply` is always set and `handoff` is always false (kept for
+  installed apps); the owner gets a Telegram note when a person is needed. Limited to 30 per 15
+  minutes per IP. The UI is `web/components/ChatBubble.jsx`. No database change.
 - Limits: text only; 30 messages per chat per 15 minutes; private chats only.
 - Admin API (Support permission): `GET /api/support/bot`, `POST /api/support/bot/connect`,
   `POST|PATCH|DELETE /api/support/bot/answers`.

@@ -270,7 +270,7 @@ test("the starter answers are added once, and each problem also reaches the owne
   assert.match(String(refund.toOwner), /Chat: 2001/);
 
   const delivery = await ask(2002, "How long does shipping take?");
-  assert.match(delivery.reply, /we call you to arrange delivery/);
+  assert.match(delivery.reply, /call you to arrange delivery/);
   assert.equal(delivery.toOwner, undefined, "a plain question does not bother the owner");
 
   assert.match((await ask(2003, "promo code not working")).reply, /signed in/);
@@ -476,15 +476,16 @@ test("website chat: a keyword answer comes first, with no AI and no alert", asyn
   try {
     const delivery = await chat("How long is delivery?");
     assert.equal(delivery.status, 200);
-    assert.match(delivery.body.reply, /we call you to arrange delivery/);
+    assert.match(delivery.body.reply, /call you to arrange delivery/);
     assert.equal(delivery.body.handoff, false);
 
     const problem = await chat("My dress is damaged, I want a refund");
     assert.match(problem.body.reply, /Ask for a refund/);
-    assert.equal(problem.body.handoff, true, "a problem offers the contact form");
+    assert.equal(problem.body.handoff, false, "no contact form");
 
     assert.equal(aiCalls.length, 0, "keywords never need the AI");
-    assert.equal(sent.length, 0, "and nobody is alerted until the customer asks for the team");
+    assert.equal(sent.length, 1, "only the problem alerts the owner");
+    assert.match(String(sent[0].text), /please check this[\s\S]*damaged/);
   } finally {
     delete process.env.AI_API_KEY;
     delete process.env.TELEGRAM_BOT_TOKEN;
@@ -507,21 +508,26 @@ test("website chat: with no keyword the AI answers with the chat so far, and the
       .text;
     assert.match(sentToAi, /Earlier in this chat:\nCustomer: hi there\nHelper: Hello! How can I help\?/);
     assert.match(sentToAi, /Do you sell face masks\?$/);
+    assert.match(JSON.stringify(aiCalls[0].body), /Answer every question the customer asks/);
     const copy = sent.find((message) => String(message.chat_id) === OWNER)?.text;
     assert.match(String(copy), /Website chat: the AI answered/);
     assert.match(String(copy), /face masks in Skincare/);
 
     aiReply = "HANDOFF";
-    assert.deepEqual((await chat("I want 500 boxes for a wedding")).body, { reply: null, handoff: true });
+    const unknown = (await chat("I want 500 boxes for a wedding")).body;
+    assert.match(unknown.reply, /do not have the answer to that yet/);
+    assert.equal(unknown.handoff, false);
   } finally {
     delete process.env.AI_API_KEY;
     delete process.env.TELEGRAM_BOT_TOKEN;
   }
 });
 
-test("website chat: with the AI off, an unknown question offers the contact form, and the form makes a ticket", async () => {
+test("website chat: with the AI off, an unknown question still gets a reply, and the contact form makes a ticket", async () => {
   aiCalls.length = 0;
-  assert.deepEqual((await chat("Do you sell face masks?")).body, { reply: null, handoff: true });
+  const unknown = (await chat("Do you sell face masks?")).body;
+  assert.match(unknown.reply, /do not have the answer to that yet/);
+  assert.equal(unknown.handoff, false);
   assert.equal(aiCalls.length, 0);
   const made = await call("POST", "/shop/messages", {
     name: "Sokha",
@@ -631,6 +637,10 @@ test("chat and bot: best sellers and new products come from the shop list, in th
     /best sellers:/,
     "problems keep their answer",
   );
+  await prisma.product.create({ data: { ...shop, shopCategory: "Shoes", name: "Red Heels", sku: "TOP-5" } });
+  const shoes = (await chat("best sellers of shoes")).body.reply;
+  assert.equal(shoes, "Our best sellers: 1. Red Heels ($5.00)", "only the type asked for");
+  assert.doesNotMatch((await chat("best skincare products")).body.reply, /Red Heels/);
   assert.equal(aiCalls.length, 0);
 });
 

@@ -16,6 +16,7 @@ import { listSlides } from "../slides/slides.service.js";
 import { parseSupportTicket } from "../support/support.schema.js";
 import { shopAccountRouter } from "./shop.account.routes.js";
 import { shopChatRouter } from "./shop.chat.routes.js";
+import { maintenanceMessage, requireShopOpen } from "./shop.maintenance.js";
 import { maxShopItems, maxShopQuantity, parseShopOrder, paywayMethod } from "./shop.schema.js";
 import { requireShopCustomer } from "./shop.session.js";
 import { shopSocialRouter } from "./shop.social.routes.js";
@@ -61,6 +62,7 @@ shopRouter.get(
       }),
     ]);
     response.json({
+      maintenance: await maintenanceMessage(),
       slides,
       khqr: khqr && {
         name: khqr.name,
@@ -125,6 +127,7 @@ shopRouter.post(
   "/orders",
   route(async (request, response) => {
     limit(request, response, "order");
+    await requireShopOpen();
     const account = await requireShopCustomer(request);
     const body = isRecord(request.body) ? request.body : {};
     // Name and email come from the account, not from the browser. Phone accounts have no email.

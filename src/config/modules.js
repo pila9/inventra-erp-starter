@@ -1,13 +1,17 @@
 import {
+  Bell,
   Boxes,
   CircleHelp,
   ClipboardList,
+  Landmark,
   LayoutDashboard,
   Package,
+  QrCode,
   ScrollText,
   Settings,
   Tag,
   Users,
+  Wrench,
 } from "lucide-react";
 
 /**
@@ -31,7 +35,21 @@ export const modules = [
     adminOnly: true,
   },
   { view: "Support", label: "Support", slug: "support", icon: CircleHelp, permission: "SUPPORT" },
-  { view: "Setting", label: "Settings", slug: "settings", icon: Settings, permission: "SETTINGS" },
+  // Settings and its sub-menu: the screens with `parent: "Setting"` are listed under it.
+  {
+    view: "Setting",
+    label: "Settings",
+    subLabel: "Business profile",
+    slug: "settings",
+    icon: Settings,
+    permission: "SETTINGS",
+  },
+  ...[
+    { view: "Inventory alerts", slug: "settings-inventory", icon: Bell },
+    { view: "KHQR payment", slug: "settings-khqr", icon: QrCode },
+    { view: "Bank accounts", slug: "settings-banks", icon: Landmark },
+    { view: "Maintenance", slug: "maintenance", icon: Wrench },
+  ].map((module) => ({ ...module, label: module.view, parent: "Setting", permission: "SETTINGS" })),
 ];
 
 export function canAccess(user, { permission, adminOnly }) {

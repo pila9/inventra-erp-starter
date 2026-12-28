@@ -160,6 +160,8 @@ model AppSettings {
   facebook                 String   @default("")
   defaultLowStockThreshold Int      @default(5)
   authSetupComplete        Boolean  @default(false)
+  maintenanceMode          Boolean  @default(false)
+  maintenanceMessage       String   @default("")
   updatedAt                DateTime @updatedAt
 }
 
