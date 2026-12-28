@@ -207,9 +207,11 @@ A bot that answers simple questions on Telegram, and calls you when it cannot.
 - When a customer presses **Start**, the bot shows tap buttons for the main topics (the first word of each answer).
   Tapping a button asks that question. To change a button's name, put the word you want first in that answer's words.
 - **Chat bubble on the website.** Every shop page has a chat bubble (bottom right). Visitors get the same answers as the
-  Telegram bot, and the AI if you turned it on. When nothing can answer, or the answer is for a problem, the bubble
-  offers a short form (name and phone or Telegram). That creates a Support ticket and a Telegram alert, like the Help
-  page form. Each AI answer in the bubble is copied to you on Telegram ("Website chat: the AI answered") so you can
+  Telegram bot, and the AI if you turned it on. With the AI on, the website and app chat
+  answer any question; facts about your shop still come only from your answers and product list. The chat always replies itself and never asks for contact details.
+  When nothing can answer, or the answer is for a problem, you get a Telegram note ("Website chat: please check
+  this"). It shows the customer's name and contact only if they are signed in, so others cannot be called back.
+  Each AI answer in the bubble is copied to you on Telegram ("Website chat: the AI answered") so you can
   check it. A visitor can send about 30 messages per 15 minutes, and the daily AI limit is shared with the bot.
 - **Put the shop on the phone, free.** Customers do not need the App Store or Google Play. On the shop's Help & contact
   page (and in the footer on phones) they see how to add the shop to their home screen: Android shows an "Install the
@@ -220,8 +222,8 @@ A bot that answers simple questions on Telegram, and calls you when it cannot.
 - **Telegram from the website chat.** The website chat has a "Chat on Telegram instead" button at the top when a
   Telegram link is set in Settings. Customers who tap it talk to the Telegram helper bot.
 - **Chat in the phone app.** The app has the same chat, opened with the round chat button on the Home, Shop and Account
-  tabs. It gives the same answers, uses the same AI and the same limits, and its "Ask the team" form makes a Support
-  ticket with the subject "App chat". Customers need the new app version to see it.
+  tabs. It gives the same answers, uses the same AI and the same limits, and it does not ask for contact details either.
+  Customers need the new app version to see the chat.
 - **Promotions in chat.** When a customer asks about a promotion, discount or sale, the website chat, app chat and
   Telegram bot reply with the offers on your home page slider, each with a link to its section. Change the slides in
   admin to change the answer. Questions about a promo code keep their own answer. No AI is used.
@@ -246,11 +248,17 @@ A bot that answers simple questions on Telegram, and calls you when it cannot.
 
 ### 2.8 Settings
 
+Settings opens a sub-menu: Business profile, Inventory alerts, KHQR payment, Bank accounts and Maintenance.
+
 - **Business details**: name, email, phone, address, Telegram, WhatsApp, Facebook (shown in the shop footer
   and Contact page, and used for the chat buttons).
 - **Default low-stock alert** for new products (does not change existing products).
 - **KHQR code**: upload your own payment QR picture. Customers see it after ordering.
 - **Bank accounts**: bank name, account name, account number for bank-transfer payments.
+- **Maintenance mode** (in the Settings sub-menu): tick it and
+  save to close the online shop. Customers see a "back soon" page with your
+  message and contacts, and new orders are refused (also from the phone app). The admin keeps working, and the
+  privacy and data deletion pages stay open. The Telegram bot keeps answering. Untick and save to reopen.
 
 ### 2.9 Activity log (administrators only)
 

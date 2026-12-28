@@ -52,6 +52,7 @@ export function ShopProvider({ initialCatalog, children }) {
   const value = {
     catalog,
     business: catalog.data?.business,
+    maintenance: catalog.data?.maintenance ?? null,
     khqr: catalog.data?.khqr,
     banks: catalog.data?.banks ?? [],
     products,

@@ -41,9 +41,19 @@ shopChatRouter.post(
     );
     const parsed = parseChat(request.body);
     if (typeof parsed === "string") throw new HttpError(400, parsed);
-    const signedIn = Boolean(await findShopCustomer(request));
-    const answer = await answerWebQuestion(parsed.question, parsed.history, signedIn);
-    const { reply, handoff, byAi } = answer;
+    const customer = await findShopCustomer(request);
+    const answer = await answerWebQuestion(parsed.question, parsed.history, Boolean(customer));
+    const { reply, needsOwner, byAi } = answer;
+    if (needsOwner) {
+      const from = customer
+        ? [customer.name, customer.phone, customer.email].filter(Boolean).join(", ")
+        : "a visitor who is not signed in";
+      await notifyOwner(
+        ["💬 Website chat: please check this", `From: ${from}`, `Question: ${parsed.question}`, `Chat answer: ${reply}`]
+          .join("\n")
+          .slice(0, 3500),
+      );
+    }
     // Like the Telegram bot: the owner sees what the AI said to a customer, so a wrong answer is caught early.
     if (reply && byAi) {
       await notifyOwner(
@@ -54,7 +64,8 @@ shopChatRouter.post(
     }
     response.json({
       reply,
-      handoff,
+      // Always false: the chat never asks for contact details. Kept for apps already installed.
+      handoff: false,
       products: "products" in answer ? answer.products : undefined,
       offers: "offers" in answer ? answer.offers : undefined,
     });

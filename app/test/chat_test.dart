@@ -65,7 +65,7 @@ void main() {
     tester,
   ) async {
     final fake = await pumpChat(tester);
-    expect(find.textContaining('Hello! Ask me about delivery'), findsOneWidget);
+    expect(find.textContaining('Hello, welcome! How can we help you'), findsOneWidget);
     await tester.tap(find.text('Delivery'));
     await tester.pumpAndSettle();
     expect(find.text('How long is delivery?'), findsOneWidget);

@@ -16,6 +16,10 @@ import { PromotionsPage } from "./features/promotions/PromotionsPage.jsx";
 import { usePromos } from "./features/promotions/usePromos.js";
 import { ReportsPage } from "./features/reports/ReportsPage.jsx";
 import { useSalesReport } from "./features/reports/useSalesReport.js";
+import { MaintenancePage } from "./features/maintenance/MaintenancePage.jsx";
+import { BankAccountsCard } from "./features/settings/BankAccountsCard.jsx";
+import { KhqrCard } from "./features/settings/KhqrCard.jsx";
+import { PaymentSettingsPage } from "./features/settings/PaymentSettingsPage.jsx";
 import { SettingsPage } from "./features/settings/SettingsPage.jsx";
 import { defaultAppSettings, useSettings } from "./features/settings/useSettings.js";
 import { SupportPage } from "./features/support/SupportPage.jsx";
@@ -83,6 +87,8 @@ export function Workspace({ user, onUserSaved, onLogout }) {
     "User Access": team.load,
     Support: () => Promise.all([support.load(), helperBot.load()]),
     Setting: settings.load,
+    "Inventory alerts": settings.load,
+    Maintenance: settings.load,
   };
 
   /** Shows a screen and refreshes its data. */
@@ -133,7 +139,11 @@ export function Workspace({ user, onUserSaved, onLogout }) {
     Activity: () => <ActivityPage activity={activity} />,
     "User Access": () => <UserAccessPage team={team} currentUserId={user.id} />,
     Support: () => <SupportPage support={support} helperBot={helperBot} />,
-    Setting: () => <SettingsPage settings={settings} />,
+    Setting: () => <SettingsPage key="business" section="business" settings={settings} />,
+    "Inventory alerts": () => <SettingsPage key="inventory" section="inventory" settings={settings} />,
+    "KHQR payment": () => <PaymentSettingsPage title="KHQR payment" card={<KhqrCard />} />,
+    "Bank accounts": () => <PaymentSettingsPage title="Bank accounts" card={<BankAccountsCard />} />,
+    Maintenance: () => <MaintenancePage settings={settings} />,
   };
 
   return (

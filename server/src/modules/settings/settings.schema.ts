@@ -10,6 +10,8 @@ export type AppSettingsInput = {
   whatsapp: string;
   facebook: string;
   defaultLowStockThreshold: number;
+  maintenanceMode?: boolean;
+  maintenanceMessage?: string;
 };
 
 const chatLinks = [
@@ -39,7 +41,17 @@ export function parseAppSettings(value: unknown): Parsed<AppSettingsInput> {
   if (!Number.isSafeInteger(defaultLowStockThreshold) || threshold < 0 || threshold > maxDatabaseInteger) {
     return "Default low-stock threshold must be a non-negative whole number.";
   }
+  // Left out means unchanged, so a page opened before this setting existed cannot reopen a closed shop.
+  const { maintenanceMode, maintenanceMessage } = value;
+  if (maintenanceMode !== undefined && typeof maintenanceMode !== "boolean") {
+    return "Maintenance mode must be on or off.";
+  }
+  if (maintenanceMessage !== undefined && (typeof maintenanceMessage !== "string" || maintenanceMessage.length > 300)) {
+    return "The maintenance message must be 300 characters or fewer.";
+  }
   return {
+    ...(maintenanceMode === undefined ? {} : { maintenanceMode }),
+    ...(maintenanceMessage === undefined ? {} : { maintenanceMessage: maintenanceMessage.trim() }),
     businessName: businessName.trim(),
     contactEmail: normalizedEmail,
     phone: phone.trim(),
