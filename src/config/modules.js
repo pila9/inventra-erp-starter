@@ -1,6 +1,7 @@
 import {
   Bell,
   Boxes,
+  Camera,
   CircleHelp,
   ClipboardList,
   Landmark,
@@ -21,6 +22,7 @@ import {
 export const modules = [
   { view: "Dashboard", label: "Dashboard", slug: "dashboard", icon: LayoutDashboard, permission: "DASHBOARD" },
   { view: "Inventory", label: "Inventory", slug: "inventory", icon: Package, permission: "INVENTORY" },
+  { view: "Add by photo", label: "Add by photo", slug: "add-by-photo", icon: Camera, permission: "INVENTORY" },
   { view: "Production", label: "Production", slug: "production", icon: ClipboardList, permission: "PRODUCTION" },
   { view: "Order", label: "Orders", slug: "orders", icon: Boxes, permission: "ORDERS" },
   { view: "Promotions", label: "Promotions", slug: "promotions", icon: Tag, permission: "PROMOTIONS" },

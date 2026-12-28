@@ -4,6 +4,7 @@ import { prisma } from "../../lib/prisma.js";
 import { requireId, route, valid } from "../../lib/route.js";
 import { isPositiveInteger, isQuantity, isRecord } from "../../lib/validation.js";
 import { fetchPublicImage } from "../../lib/publicImage.js";
+import { draftFromPhoto } from "./products.ai.js";
 import { parseProduct, parseProductImage, type ProductInput } from "./products.schema.js";
 import { productDetails, receiveStock } from "./products.service.js";
 
@@ -102,6 +103,15 @@ productsRouter.post(
     if (typeof link !== "string" || !link.trim() || link.length > 2000)
       throw new HttpError(400, "Photo link is missing.");
     response.json({ data: await fetchPublicImage(link) });
+  }),
+);
+
+/** Suggests a new product's details from its photo. Nothing is saved: staff check them and add the product. */
+productsRouter.post(
+  "/ai-draft",
+  route(async (request, response) => {
+    const { data } = valid(parseProductImage(request.body));
+    response.json(await draftFromPhoto(data));
   }),
 );
 
